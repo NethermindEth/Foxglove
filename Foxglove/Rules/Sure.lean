@@ -126,7 +126,7 @@ theorem liftPred_mono {a b : Ω → Prop} (h : ∀ ρ, a ρ → b ρ) : ⌈a⌉ 
   refine entails_iff.2 fun m hm ↦ ?_
   obtain ⟨hv, P, hbf, hPm, hpure⟩ := sat_liftPred.1 hm
   exact sat_liftPred.2 ⟨hv, P, hbf, hPm,
-    MeasureTheory.measure_mono_null (fun ρ hρ hab ↦ hρ (h ρ hab)) hpure⟩
+    MeasureTheory.measure_mono_null (by intro ρ hρ hab; exact hρ (h ρ hab)) hpure⟩
 
 /-- Sure equalities substitute: this is the measure-theoretic content of `AEProper`, and
 what lets a fibre's report of the result stand in for the global one. -/

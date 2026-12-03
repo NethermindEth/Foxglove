@@ -52,7 +52,8 @@ run's result. -/
 theorem wp_adequate {t : m α} {Q : RV α → FProp} (h : ⊢ wp t Q) :
     ∃ b : BoundedFootprintSpace Bool,
       b ≤ (run t 1).1.toSpace ∧ ✓b ∧ (own b ⊢ Q (result (run t 1))) := by
-  obtain ⟨b, hb₁, hb₂, -, hb₄⟩ := h 1 OrderedUnitalResourceAlgebra.valid_one (show (1 : BoundedFootprintSpace Bool) ≤ 1 from le_refl 1)
+  obtain ⟨b, hb₁, hb₂, -, hb₄⟩ := (sat_wp.1 (entails_iff.1 h 1
+    (sat_emp.2 ⟨OrderedUnitalResourceAlgebra.valid_one, le_refl 1⟩))).2
     1 1 BoundedFootprintPsp.valid_one (by rw [mul_one]; exact PSp.one_le)
   exact ⟨b, by rwa [mul_one] at hb₁, hb₂, hb₄⟩
 
@@ -81,10 +82,11 @@ lemma lawSet_pure (a : α) (S : Set α) [Decidable (a ∈ S)] :
   change (rootTree (PFunctor.FreeM.pure a : BernoulliM α)).2 _ = _
   by_cases h : a ∈ S
   · rw [show runValue (PFunctor.FreeM.pure a : BernoulliM α) ⁻¹' S = Set.univ from by
-      ext ρ; simp [runValue, h], rootTree_univ]
+      ext ρ; simp only [Set.mem_preimage, runValue_pure, h, Set.mem_univ], rootTree_univ]
     simp [h]
   · rw [show runValue (PFunctor.FreeM.pure a : BernoulliM α) ⁻¹' S = ∅ from by
-      ext ρ; simp [runValue, h], measure_empty]
+      ext ρ; simp only [Set.mem_preimage, runValue_pure, h, Set.mem_empty_iff_false],
+      measure_empty]
     simp [h]
 
 lemma lawSet_liftBind (op : BernoulliPFunctor.A) (c : BernoulliPFunctor.B op → BernoulliM α)
@@ -102,7 +104,10 @@ lemma lawSet_liftBind (op : BernoulliPFunctor.A) (c : BernoulliPFunctor.B op →
   refine Eq.trans (measure_congr_tree (fixpoint_rootTree_liftBind op c) _) ?_
   change joinMeasure (flipWeight op.1 true • _) (flipWeight op.1 false • _) _ = _
   exact joinMeasure_smul_preimage _ _ _ _
-    (by ext ρ; simp [runValue]) (by ext ρ; simp [runValue]) hE
+    (by ext ρ; simp only [Set.mem_preimage, runValue_liftBind, consFlip_zero,
+      Interp.shift_consFlip])
+    (by ext ρ; simp only [Set.mem_preimage, runValue_liftBind, consFlip_zero,
+      Interp.shift_consFlip]) hE
 
 /-- The law of a mapped program is the run's mass on a preimage. -/
 lemma lawOf_map (f : α → β) (m : BernoulliM α) (c : β) :
@@ -117,30 +122,6 @@ lemma lawOf_map (f : α → β) (m : BernoulliM α) (c : β) :
     change lawOf (PFunctor.FreeM.liftBind op fun u ↦ f <$> k u) c = _
     rw [lawOf_liftBind, lawSet_liftBind, ih, ih]
 
-/-- The value reported by a finished run read off a tree that reports `g` is `g`. -/
-lemma result_ofTree [Inhabited α] (W V : TreeWithMeasure α) (hW : IsProbabilityMeasure W.2)
-    (hd : W.1.done = true) (hWV : W = V) {g : Ω → α} (hg : ProbTree.Reports V.1 g) (ρ : Ω) :
-    result (⟨@ofTree α W hW, fun X ↦ (W.1.followTape X.2.choose).get
-        (followTape_isSome hd X.2.choose_spec.1)⟩ : Σ b : BoundedFootprintPsp, b.atoms → α) ρ
-      = g ρ := by
-  subst hWV
-  obtain ⟨q, hq, hρq⟩ := exists_prefix_mem W.1 ρ
-  apply Option.some_injective
-  change some ((W.1.followTape _).get _) = _
-  rw [Option.some_get, choose_atomOf_eq (W := W) hq hρq]
-  exact hg q hq ρ hρq
-
-/-- **The closed run.**  The run of `m` from the unit footprint has the space of the fixpoint
-of `m`'s root tree, and reports `runValue m`. -/
-lemma run_one_spec [Inhabited α] (m : BernoulliM α) :
-    ∃ (W : TreeWithMeasure α) (hW : IsProbabilityMeasure W.2), W = fixpoint (rootTree m) ∧
-      (bigStep 1 (fun _ ↦ m)).1.psp = .some ⟨⟨W.1.ms, W.2⟩, hW⟩ ∧
-      ∀ ρ, result (bigStep 1 (fun _ ↦ m)) ρ = runValue m ρ := by
-  rw [bigStep, dite_eq_left ProbSpace.BoundedFootprintPsp.valid_one]
-  refine ⟨_, _, ?h, rfl, fun ρ ↦ result_ofTree _ _ _ fixpoint_done ?h
-    (reports_fixpoint_rootTree m) ρ⟩
-  rw [prunePrograms_one, toTree_one]
-
 end ClosedRun
 
 /-! ### Smaller spaces -/
@@ -151,47 +132,36 @@ open MeasureTheory
 
 /-- A larger space gives a smaller one's measurable sets the same mass. -/
 lemma PSpace.measure_eq_of_le {P R : PSpace Ω} (h : P ≤ R) {s : Set Ω}
-    (hs : MeasurableSet[P.ms] s) : R.μ s = P.μ s := by
-  obtain ⟨hms, hμ⟩ := h
-  change R.μ s = P.1.μ s
-  rw [hμ]
-  exact (Measure.le_preserves_measure (h := hms) (hu := hs)).symm
+    (hs : MeasurableSet[P.ms] s) : R.μ s = P.μ s :=
+  (PSpace.le_preserves_measure h hs).symm
 
 /-- Owning a resource that satisfies an existential over any sort satisfies one of its
 instances: `own_exists_elim`, for the proof-indexed existential `ownP` uses. -/
 lemma own_exists_elim' {γ : Sort*} {P : γ → FProp} {b : BoundedFootprintSpace Bool} (hv : ✓b)
     (h : own b ⊢ iprop(∃ x, P x)) : ∃ x, own b ⊢ P x := by
-  obtain ⟨U, hU⟩ : ∃ U : γ → UpperSet (BoundedFootprintSpace Bool), P = fun x ↦ fmk (U x) := by
-    choose U hU using fun x ↦ Quotient.exists_rep (P x)
-    exact ⟨U, funext fun x ↦ (hU x).symm⟩
-  subst hU
-  obtain ⟨q, ⟨x, hq⟩, hqb⟩ := h b hv (le_refl b)
-  exact ⟨x, fun y hvy hy ↦ (Quotient.exact hq).2 y hvy (q.upper' hy hqb)⟩
+  obtain ⟨x, hx⟩ := sat_exists.1 (sat_of_own_entails hv h)
+  exact ⟨x, own_entails_of_sat hx⟩
 
 /-- Owning `b` and a space gives a space below `b`. -/
 lemma le_of_own_ownP {b : BoundedFootprintSpace Bool} (hv : ✓b) {P : PSpace Ω}
     (h : own b ⊢ ownP P) : ((P : PSp Ω)) ≤ (b : PSp Ω) := by
-  unfold ownP at h
-  obtain ⟨_, h'⟩ := own_exists_elim' hv h
-  exact h' b hv (le_refl b)
+  obtain ⟨_, _, hle⟩ := sat_ownP.1 (sat_of_own_entails hv h)
+  exact hle
 
 /-- Owning `b` and a law of `E`: some space below `b` gives `E` that law. -/
 lemma own_hasDistribution {β : Type} {b : BoundedFootprintSpace Bool} (hv : ✓b) {E : RV β}
     {μ : PMF β} (h : own b ⊢ E ~ μ) :
     ∃ P : PSpace Ω, (P : PSp Ω) ≤ (b : PSp Ω) ∧ almostMeasurable E P ∧
       @Measure.map Ω β P.ms ⊤ E P.μ = μ.toMeasureWithMs ⊤ := by
-  unfold hasDistribution at h
-  obtain ⟨P, hP⟩ := own_exists_elim hv h
-  obtain ⟨hae, hmap⟩ := (entails_trans hP sep_elim_right) b hv (le_refl b)
-  exact ⟨P, le_of_own_ownP hv (entails_trans hP sep_elim_left), hae, hmap⟩
+  obtain ⟨_, P, _, hPb, hae, hmap⟩ := Proofs.sat_hasDistribution.1 (sat_of_own_entails hv h)
+  exact ⟨P, hPb, hae, hmap⟩
 
 /-- Owning `b` and a sure fact: some space below `b` gives its failures no mass. -/
 lemma own_sure {b : BoundedFootprintSpace Bool} (hv : ✓b) {a : Ω → Prop}
     (h : own b ⊢ LiftPred.lift a) :
     ∃ P : PSpace Ω, (P : PSp Ω) ≤ (b : PSp Ω) ∧ P.μ {ρ | ¬a ρ} = 0 := by
-  obtain ⟨P, hP⟩ := own_exists_elim hv h
-  exact ⟨P, le_of_own_ownP hv (entails_trans hP sep_elim_left),
-    (entails_trans hP sep_elim_right) b hv (le_refl b)⟩
+  obtain ⟨_, P, _, hPb, hnull⟩ := sat_liftPred.1 (sat_of_own_entails hv h)
+  exact ⟨P, hPb, hnull⟩
 
 end Order
 
@@ -209,8 +179,8 @@ lemma le_run_space {t : m α} {b : BoundedFootprintSpace Bool}
     (hpsp : (run t 1).1.psp = .some ⟨⟨W.1.ms, W.2⟩, hW⟩) {P : PSpace Ω}
     (hP : (P : PSp Ω) ≤ (b : PSp Ω)) :
     P ≤ (⟨⟨W.1.ms, W.2⟩, hW⟩ : PSpace Ω) := by
-  have h : (P : PSp Ω) ≤ ((run t 1).1.psp) := le_trans hP hb
-  rw [hpsp] at h
+  have h : (P : PSp Ω) ≤ ((run t 1).1.toSpace : PSp Ω) := le_trans hP hb
+  rw [BoundedFootprintPsp.toSpace_val, hpsp] at h
   exact WithTop.coe_le_coe.1 h
 
 /-- **Laws are read off the run.**  If a resource inside the closed run's output space gives
@@ -224,21 +194,20 @@ theorem lawOf_map_eq_of_own_hasDistribution {t : m α} {b : BoundedFootprintSpac
     ∀ c, lawOf (f <$> BernoulliInterpretable.interp t) c = μ c := by
   intro c
   obtain ⟨W, hW, hWeq, hpsp, hres⟩ := run_one_spec (BernoulliInterpretable.interp t)
+  rw [← run_def] at hpsp hres
   obtain ⟨P, hPb, hae, hmap⟩ := own_hasDistribution hv h
   have hPR := le_run_space hb hpsp hPb
   set R : PSpace Ω := ⟨⟨W.1.ms, W.2⟩, hW⟩
   set E : Ω → β := f ∘ result (run t 1)
   let _ : MeasurableSpace β := ⊤
-  have hae' : @AEMeasurable Ω β ⊤ P.ms E P.μ := hae
+  have hae' : @AEMeasurable Ω β ⊤ P.ms E P.μ := (almostMeasurable_some _ _).1 hae
   -- `E` agrees with a `P`-measurable function off a `P`-null set, which is `R`-null too
   have hPae : ∀ᵐ ρ ∂P.μ, E ρ = hae'.mk E ρ := hae'.ae_eq_mk
   have hRae : ∀ᵐ ρ ∂R.μ, E ρ = hae'.mk E ρ :=
     ae_iff.2 (PSpace.null_of_le hPR (ae_iff.1 hPae))
   have hset : ∀ (ms : MeasurableSpace Ω) (ν : @Measure Ω ms), (∀ᵐ ρ ∂ν, E ρ = hae'.mk E ρ) →
       ν (E ⁻¹' {c}) = ν (hae'.mk E ⁻¹' {c}) := fun _ ν hν ↦
-    measure_congr (hν.mono fun ρ hρ ↦ by
-      change (E ρ ∈ ({c} : Set β)) = (hae'.mk E ρ ∈ ({c} : Set β))
-      rw [hρ])
+    measure_congr (hν.mono fun ρ hρ ↦ by rw [Set.mem_preimage, Set.mem_preimage, hρ])
   have hmk : MeasurableSet[P.ms] (hae'.mk E ⁻¹' {c}) :=
     hae'.measurable_mk (MeasurableSpace.measurableSet_top)
   calc lawOf (f <$> BernoulliInterpretable.interp t) c
@@ -246,6 +215,7 @@ theorem lawOf_map_eq_of_own_hasDistribution {t : m α} {b : BoundedFootprintSpac
           (runValue (BernoulliInterpretable.interp t) ⁻¹' (f ⁻¹' {c})) := lawOf_map _ _ _
     _ = R.μ (E ⁻¹' {c}) := by
         rw [← measure_congr_tree hWeq]
+        refine Eq.trans ?_ (PSpace.μ_mk_apply _ _ _).symm
         congr 1
         ext ρ
         simp only [Set.mem_preimage, E, Function.comp_apply]
@@ -256,7 +226,7 @@ theorem lawOf_map_eq_of_own_hasDistribution {t : m α} {b : BoundedFootprintSpac
     _ = @Measure.map Ω β P.ms ⊤ E P.μ {c} :=
         (Measure.map_apply_of_aemeasurable hae' (MeasurableSpace.measurableSet_top)).symm
     _ = μ c := by
-        rw [hmap]
+        rw [hmap, PMF.toMeasureWithMs_def]
         exact @PMF.toMeasure_apply_singleton β ⊤ μ c (MeasurableSpace.measurableSet_top)
 
 /-- **Sure facts are read off the run.**  If a resource inside the closed run's output space
@@ -269,10 +239,11 @@ theorem lawOf_eq_zero_of_own_sure {t : m α} {b : BoundedFootprintSpace Bool}
     ∀ a, ¬P a → lawOf (BernoulliInterpretable.interp t) a = 0 := by
   intro a ha
   obtain ⟨W, hW, hWeq, hpsp, hres⟩ := run_one_spec (BernoulliInterpretable.interp t)
+  rw [← run_def] at hpsp hres
   obtain ⟨P', hPb, hnull⟩ := own_sure hv h
   have hR := PSpace.null_of_le (le_run_space hb hpsp hPb) hnull
-  change (fixpoint (rootTree (BernoulliInterpretable.interp t))).2
-    (runValue (BernoulliInterpretable.interp t) ⁻¹' {a}) = 0
+  rw [PSpace.μ_mk_apply] at hR
+  rw [lawOf_def]
   rw [← measure_congr_tree hWeq]
   refine measure_mono_null (fun ρ hρ ↦ ?_) hR
   change ¬P (result (run t 1) ρ)
@@ -293,7 +264,8 @@ lemma own_exists_pure_sep {γ : Type} {φ : γ → Prop} {R : γ → FProp}
     {b : BoundedFootprintSpace Bool} (hv : ✓b) (h : own b ⊢ iprop(∃ x, ⌜φ x⌝ ∗ R x)) :
     ∃ x, φ x ∧ (own b ⊢ R x) := by
   obtain ⟨x, hx⟩ := own_exists_elim hv h
-  exact ⟨x, (entails_trans hx sep_elim_left) b hv (le_refl b), entails_trans hx sep_elim_right⟩
+  exact ⟨x, (sat_pure.1 (sat_of_own_entails hv (entails_trans hx sep_elim_left))).2,
+    entails_trans hx sep_elim_right⟩
 
 /-- **Adequacy for an existential law of a function of the result.**  If the triple gives
 `f` of the result some law satisfying `φ`, then the law of `f <$> t` satisfies `φ`. -/
@@ -353,16 +325,16 @@ theorem ADEQUACY_ST_EXISTS_MAP {t : m α} (f : α × inst.st → β) {φ : PMF �
     (h : ⊢ wpSt s t ⦃X, ∃ μ : PMF β, ⌜φ μ⌝ ∗ (f ∘ X) ~ μ⦄) :
     ∃ μ : PMF β, φ μ ∧
       ∀ c, lawOf (f <$> BernoulliInterpretableState.interp t s) c = μ c :=
-  ADEQUACY_EXISTS_MAP (m := BernoulliM) f h
+  ADEQUACY_EXISTS_MAP (m := BernoulliM) f (by rw [Proofs.wpSt_eq_wp] at h; exact h)
 
 theorem ADEQUACY_ST_LAW {t : m α} {μ : PMF (α × inst.st)} (h : ⊢ wpSt s t ⦃X, X ~ μ⦄) :
     ∀ v, lawOf (BernoulliInterpretableState.interp t s) v = μ v :=
-  ADEQUACY_LAW (m := BernoulliM) h
+  ADEQUACY_LAW (m := BernoulliM) (by rw [Proofs.wpSt_eq_wp] at h; exact h)
 
 theorem ADEQUACY_ST_PROB {t : m α} {S : Set (α × inst.st)} {ε : ℝ≥0∞}
     (h : ⊢ wpSt s t ⦃X, ∃ μ : PMF (α × inst.st), ⌜μ.toOuterMeasure S ≤ ε⌝ ∗ X ~ μ⦄) :
     ∑' v, S.indicator (lawOf (BernoulliInterpretableState.interp t s)) v ≤ ε :=
-  ADEQUACY_PROB (m := BernoulliM) h
+  ADEQUACY_PROB (m := BernoulliM) (by rw [Proofs.wpSt_eq_wp] at h; exact h)
 
 /-- **Adequacy for a bound on a won bit.**  The shape of a security game's triple: the bit the
 game reports has some law putting mass at most `ε` on `true`.  The actual run then reports

@@ -279,7 +279,7 @@ lemma flipMeasure_apply {m : MeasurableSpace Ω} (p : I) {E : Set Ω} (hE : Meas
     flipMeasure m p E
       = (if (fun _ ↦ true) ∈ E then (toNNReal p : ℝ≥0∞) else 0)
         + (if (fun _ ↦ false) ∈ E then 1 - (toNNReal p : ℝ≥0∞) else 0) := by
-  rw [flipMeasure, Measure.add_apply, Measure.smul_apply, Measure.smul_apply,
+  rw [flipMeasure, add_apply, smul_apply, smul_apply,
     Measure.dirac_apply' _ hE, Measure.dirac_apply' _ hE]
   simp [Set.indicator_apply]
 
@@ -366,7 +366,7 @@ noncomputable def joinMeasure {l r : ProbTree α}
 /-- Joining adds the masses of the two branches. -/
 lemma joinMeasure_univ {l r : ProbTree α} (μₗ : Measure[l.ms] Ω) (μᵣ : Measure[r.ms] Ω) :
     joinMeasure μₗ μᵣ Set.univ = μₗ Set.univ + μᵣ Set.univ := by
-  rw [joinMeasure, Measure.add_apply, map!_univ (measurable_consFlip (l := l) (r := r) true),
+  rw [joinMeasure, add_apply, map!_univ (measurable_consFlip (l := l) (r := r) true),
     map!_univ (measurable_consFlip (l := l) (r := r) false)]
 
 abbrev TreeWithMeasure (α : Type) := Σ tree : ProbTree α, Measure[tree.ms] Ω
@@ -428,7 +428,7 @@ lemma step'_univ {path : BoolSeq} {tree : TreeWithMeasure α} :
     | liftBind a c =>
       rw [step']
       show (μ Set.univ • flipMeasure _ a.1) Set.univ = μ Set.univ
-      rw [Measure.smul_apply, smul_eq_mul]
+      rw [smul_apply, smul_eq_mul]
       simp
   | node l r ihl ihr =>
     have hl := @ihl (path ++ [true]) (branchMeasure true μ)
@@ -800,6 +800,15 @@ def runValue {α : Type} : BernoulliM α → Ω → α
   | .pure a, _ => a
   | .liftBind _ c, ρ => runValue (c (ρ 0)) (tailFlip ρ)
 
+lemma runValue_pure {α : Type} (a : α) (ρ : Ω) :
+    runValue (PFunctor.FreeM.pure a : BernoulliM α) ρ = a := by
+  rfl
+
+lemma runValue_liftBind {α : Type} (op : BernoulliPFunctor.A)
+    (c : BernoulliPFunctor.B op → BernoulliM α) (ρ : Ω) :
+    runValue (PFunctor.FreeM.liftBind op c) ρ = runValue (c (ρ 0)) (tailFlip ρ) := by
+  rfl
+
 /-- A coin reports the first bit of the tape. -/
 lemma runValue_flip (p : I) : runValue (Interp.flip p) = fun ρ ↦ ρ 0 := by
   funext ρ
@@ -1107,7 +1116,7 @@ lemma joinMeasure_apply_cons {l r : ProbTree α} (μₗ : Measure[l.ms] Ω) (μ�
       = if b then μₗ (prefixEqEvent q) else μᵣ (prefixEqEvent q) := by
   have hm : MeasurableSet[(ProbTree.node l r).ms] (prefixEqEvent (b :: q)) :=
     measurableSet_prefixEqEvent (mem_prefixes_node b hq)
-  rw [joinMeasure, Measure.add_apply,
+  rw [joinMeasure, add_apply,
     map!_apply (measurable_consFlip (l := l) (r := r) true) _ hm,
     map!_apply (measurable_consFlip (l := l) (r := r) false) _ hm,
     preimage_consFlip_cons, preimage_consFlip_cons]
@@ -1166,7 +1175,7 @@ lemma branchMeasure_apply' {l r : ProbTree α} (b : Bool) (ν : Measure[(ProbTre
 lemma joinMeasure_apply {l r : ProbTree α} (μₗ : Measure[l.ms] Ω) (μᵣ : Measure[r.ms] Ω)
     {E : Set Ω} (hE : MeasurableSet[(ProbTree.node l r).ms] E) :
     joinMeasure μₗ μᵣ E = μₗ (consFlip true ⁻¹' E) + μᵣ (consFlip false ⁻¹' E) := by
-  rw [joinMeasure, Measure.add_apply,
+  rw [joinMeasure, add_apply,
     map!_apply (measurable_consFlip (l := l) (r := r) true) _ hE,
     map!_apply (measurable_consFlip (l := l) (r := r) false) _ hE]
 
@@ -1345,7 +1354,7 @@ lemma map!_smul {m₁ m₂ : MeasurableSpace Ω} (k : ℝ≥0∞) {f : Ω → Ω
     (hf : Measurable[m₁, m₂] f) (μ : Measure[m₁] Ω) :
     Measure.map! m₁ m₂ f (k • μ) = k • Measure.map! m₁ m₂ f μ := by
   refine measure_ext (fun E hE ↦ ?_)
-  rw [map!_apply hf _ hE, Measure.smul_apply, Measure.smul_apply, map!_apply hf _ hE]
+  rw [map!_apply hf _ hE, smul_apply, smul_apply, map!_apply hf _ hE]
 
 lemma branchMeasure_smul {l r : ProbTree α} (b : Bool) (k : ℝ≥0∞)
     (ν : Measure[(ProbTree.node l r).ms] Ω) :
@@ -1368,7 +1377,7 @@ lemma step'_smul (k : ℝ≥0∞) : ∀ (t : ProbTree α) (μ : Measure[t.ms] Ω
     | pure a => rw [step', step']
     | liftBind a c =>
       rw [step', step']
-      simp only [Measure.smul_apply, smul_eq_mul, smul_smul]
+      simp only [smul_apply, smul_eq_mul, smul_smul]
   | node l r ihl ihr =>
     intro μ p
     rw [step', step', branchMeasure_smul, branchMeasure_smul, ihl, ihr]
@@ -1435,7 +1444,7 @@ lemma joinMeasure_smul_preimage {l r : ProbTree α} {β : Type} (kt kf : ℝ≥0
     (hF : consFlip false ⁻¹' (g ⁻¹' S) = gf ⁻¹' S)
     (hE : MeasurableSet[(ProbTree.node l r).ms] (g ⁻¹' S)) :
     joinMeasure (kt • μₗ) (kf • μᵣ) (g ⁻¹' S) = kt * μₗ (gt ⁻¹' S) + kf * μᵣ (gf ⁻¹' S) := by
-  rw [joinMeasure_apply _ _ hE, Measure.smul_apply, Measure.smul_apply, smul_eq_mul, smul_eq_mul,
+  rw [joinMeasure_apply _ _ hE, smul_apply, smul_apply, smul_eq_mul, smul_eq_mul,
     hT, hF]
 
 end Reading
@@ -1645,7 +1654,7 @@ noncomputable def twoFlipMeasure (v : Bool → Bool → α) (p q : I) :
 instance twoFlipMeasure_isProbabilityMeasure {v : Bool → Bool → α} {p q : I} :
     IsProbabilityMeasure (twoFlipMeasure v p q) where
   measure_univ := by
-    rw [twoFlipMeasure, joinMeasure_univ, Measure.smul_apply, Measure.smul_apply,
+    rw [twoFlipMeasure, joinMeasure_univ, smul_apply, smul_apply,
       measure_univ, measure_univ, smul_eq_mul, smul_eq_mul, mul_one, mul_one,
       ProbTree.flipWeight_add]
 
@@ -1681,7 +1690,7 @@ lemma twoFlipMeasure_apply (v : Bool → Bool → α) (p q : I) (b₀ b₁ : Boo
     ProbTree.joinMeasure_apply_cons _ _ b₀ (q := [b₁])
       (by cases b₀ <;> cases b₁ <;> simp [ProbTree.prefixes])]
   cases b₀ <;>
-    simp only [Bool.false_eq_true, ↓reduceIte, Measure.smul_apply, smul_eq_mul] <;>
+    simp only [Bool.false_eq_true, ↓reduceIte, smul_apply, smul_eq_mul] <;>
     rw [ProbTree.flipMeasure_apply_singleton q b₁ (measurableSet_prefixEqEvent_singleton b₁)]
 
 /-! ### Peeling the first flip off a program
@@ -1730,7 +1739,7 @@ lemma fixpoint_rootTree_liftBind (a : BernoulliPFunctor.A)
   have hb : ∀ b : Bool,
       (ProbTree.flipWeight a.1 b • (rootTree (c b)).2) Set.univ = ProbTree.flipWeight a.1 b := by
     intro b
-    rw [Measure.smul_apply, smul_eq_mul, measure_univ, mul_one]
+    rw [smul_apply, smul_eq_mul, measure_univ, mul_one]
   have hT : branchMeasure (l := ProbTree.leaf (c true)) (r := ProbTree.leaf (c false)) true
       (flipMeasure (ProbTree.node (ProbTree.leaf (c true)) (ProbTree.leaf (c false))).ms a.1)
       = ProbTree.flipWeight a.1 true • (rootTree (c true)).2 := by
@@ -2056,6 +2065,21 @@ lemma reports_fixpoint_rootTree (m : BernoulliM α) :
     rw [this]
     cases h0 : ρ 0 <;> simp [runValue, h0]
 
+/-- **The closed run.**  The run of `m` from the unit footprint has the space of the fixpoint
+of `m`'s root tree, and reports `runValue m`. -/
+lemma run_one_spec [Inhabited α] (m : BernoulliM α) :
+    ∃ (W : TreeWithMeasure α) (hW : IsProbabilityMeasure W.2), W = fixpoint (rootTree m) ∧
+      (bigStep 1 (fun _ ↦ m)).1.psp = .some ⟨⟨W.1.ms, W.2⟩, hW⟩ ∧
+      ∀ ρ, result (bigStep 1 (fun _ ↦ m)) ρ = runValue m ρ := by
+  rw [bigStep, dite_eq_left ProbSpace.BoundedFootprintPsp.valid_one]
+  refine ⟨_, _, ?h, rfl, congrFun (result_bigStep_body _ _ fixpoint_done ?hg)⟩
+  case h =>
+    rw [prunePrograms_one, toTree_one]
+    rfl
+  case hg =>
+    rw [prunePrograms_one, toTree_one]
+    exact reports_fixpoint_rootTree m
+
 /-- A leaf carries a measure pinned down by its total mass, so running it is running the
 program from the unit footprint, scaled. -/
 lemma fixpoint_leaf (m : BernoulliM α) (ν : Measure[(ProbTree.leaf m).ms] Ω) :
@@ -2063,7 +2087,7 @@ lemma fixpoint_leaf (m : BernoulliM α) (ν : Measure[(ProbTree.leaf m).ms] Ω) 
       = ⟨(fixpoint (rootTree m)).1, ν Set.univ • (fixpoint (rootTree m)).2⟩ := by
   have hν : ν = ν Set.univ • (rootTree m).2 := by
     refine measure_leaf_ext ?_
-    rw [Measure.smul_apply, smul_eq_mul, rootTree_univ, mul_one]
+    rw [smul_apply, smul_eq_mul, rootTree_univ, mul_one]
   rw [show (⟨ProbTree.leaf m, ν⟩ : TreeWithMeasure α)
       = ⟨ProbTree.leaf m, ν Set.univ • (rootTree m).2⟩ from by rw [← hν],
     show (⟨ProbTree.leaf m, ν Set.univ • (rootTree m).2⟩ : TreeWithMeasure α)
@@ -2249,7 +2273,7 @@ lemma lawOf_bind : ∀ (t : BernoulliM α) (f : α → BernoulliM β) (b : β),
     rw [show ((PFunctor.FreeM.liftBind op c : BernoulliM α) >>= f)
         = PFunctor.FreeM.liftBind op (fun u ↦ c u >>= f) from rfl,
       lawOf_liftBind, ih true f b, ih false f b, ← ENNReal.tsum_mul_left,
-      ← ENNReal.tsum_mul_left, ← ENNReal.tsum_add]
+      ← ENNReal.tsum_mul_left, ← tsum_add]
     refine tsum_congr fun a ↦ ?_
     rw [lawOf_liftBind, add_mul, ← mul_assoc, ← mul_assoc]
 
@@ -2301,12 +2325,12 @@ lemma fixpoint_sum {ι : Type} :
     intro ν f hf E hE
     refine Eq.trans (measure_congr_tree (fixpoint_leaf n ν) E) ?_
     show (ν Set.univ • (fixpoint (rootTree n)).2) E = _
-    rw [Measure.smul_apply, smul_eq_mul,
+    rw [smul_apply, smul_eq_mul,
       hf Set.univ (by rw [ms_leaf]; exact MeasurableSet.univ), ← ENNReal.tsum_mul_right]
     refine tsum_congr fun i ↦ ?_
     refine Eq.trans ?_ (measure_congr_tree (fixpoint_leaf n (f i)) E).symm
     show _ = ((f i) Set.univ • (fixpoint (rootTree n)).2) E
-    rw [Measure.smul_apply, smul_eq_mul]
+    rw [smul_apply, smul_eq_mul]
   | node l r ihl ihr =>
     intro ν f hf E hE
     have hbr : ∀ (b : Bool) (E' : Set Ω), MeasurableSet[(if b then l else r).ms] E' →
@@ -2340,7 +2364,7 @@ lemma fixpoint_sum {ι : Type} :
     rw [hsplit ν hE,
       ihl (branchMeasure true ν) (fun i ↦ branchMeasure true (f i)) (hbr true) _ hT,
       ihr (branchMeasure false ν) (fun i ↦ branchMeasure false (f i)) (hbr false) _ hF,
-      ← ENNReal.tsum_add]
+      ← tsum_add]
     refine tsum_congr fun i ↦ ?_
     refine (hsplit (f i) ?_).symm
     have h := hE
@@ -2529,7 +2553,7 @@ lemma fixpoint_pruned_inter {m : BernoulliM α} {c : α} :
       · show (ν Set.univ • (fixpoint (rootTree _)).2) _ = _
         simp
       · show (ν Set.univ • (fixpoint (rootTree _)).2) _ = _
-        rw [Set.inter_univ, Measure.smul_apply, smul_eq_mul, mul_comm]
+        rw [Set.inter_univ, smul_apply, smul_eq_mul, mul_comm]
         rfl
     · rw [measure_congr_tree (fixpoint_of_done (t := ⟨.leaf (.pure c), ν⟩) rfl) _]
       show ν _ = _
@@ -3058,7 +3082,7 @@ lemma fixpoint_agreeOffNull :
         = (ν' Set.univ • (fixpoint (rootTree n')).2) E
       rcases hag with rfl | h0
       · rw [huniv]
-      · rw [Measure.smul_apply, Measure.smul_apply, ← huniv, h0, zero_smul, zero_smul]
+      · rw [smul_apply, smul_apply, ← huniv, h0, zero_smul, zero_smul]
     | node l' r' => exact hag.elim
   | node l r ihl ihr =>
     intro t' ν ν' hag hν E hE hE'
@@ -3261,8 +3285,8 @@ lemma fixpoint_rootTree_bind {β : Type} (f : α → BernoulliM β) :
         simpa using measurable_consFlip (l := bindLeaves f (fixpoint (rootTree (c true))).1)
           (r := bindLeaves f (fixpoint (rootTree (c false))).1) false hE
       rw [cast_apply_of_ms_eq hmsN ν hE, hν E (by rw [hfst]; exact hE''), hsnd,
-        joinMeasure_apply _ _ hE'', joinMeasure_apply _ _ hE, Measure.smul_apply,
-        Measure.smul_apply, Measure.smul_apply, Measure.smul_apply,
+        joinMeasure_apply _ _ hE'', joinMeasure_apply _ _ hE, smul_apply,
+        smul_apply, smul_apply, smul_apply,
         cast_apply_of_ms_eq hmsL (fixpoint (rootTree (c true))).2 hT,
         cast_apply_of_ms_eq hmsR (fixpoint (rootTree (c false))).2 hF]
     rw [fixpoint_congr ht ν (ν.cast _)
@@ -3291,7 +3315,7 @@ lemma fixpoint_bindLeaves {β : Type} (f : α → BernoulliM β) :
     have hsnd : ∀ G, (fixpoint ⟨ProbTree.leaf n, ν⟩).2 G = ν Set.univ * (fixpoint (rootTree n)).2 G :=
       fun G ↦ (measure_congr_tree (fixpoint_leaf n ν) G).trans (by
         show (ν Set.univ • (fixpoint (rootTree n)).2) G = _
-        rw [Measure.smul_apply, smul_eq_mul])
+        rw [smul_apply, smul_eq_mul])
     have huniv : ν' Set.univ = ν Set.univ := hν' _ (by rw [ms_leaf]; exact @MeasurableSet.univ _ ⊥)
     have hms := ms_bindLeaves f (fixpoint (rootTree n)).1
     have ht : bindLeaves f (fixpoint ⟨ProbTree.leaf n, ν⟩).1 = bindLeaves f (fixpoint (rootTree n)).1 := by
@@ -3312,7 +3336,7 @@ lemma fixpoint_bindLeaves {β : Type} (f : α → BernoulliM β) :
         rw [hmsN]; exact hE
       have hE'' : MeasurableSet[(fixpoint (rootTree n)).1.ms] E := by
         rw [← hms]; exact hE'
-      rw [hν'' E (by rw [hfst]; exact hE''), hsnd, Measure.smul_apply, smul_eq_mul,
+      rw [hν'' E (by rw [hfst]; exact hE''), hsnd, smul_apply, smul_eq_mul,
         cast_apply_of_ms_eq hms (fixpoint (rootTree n)).2 hE']
     rw [fixpoint_congr ht ν'' _ hagree,
       fixpoint_smul (ν Set.univ) ((fixpoint (rootTree n)).2.cast
@@ -3744,7 +3768,7 @@ lemma fixpoint_pruned_inter_path {m : BernoulliM α} {c : α} :
       · show (ν Set.univ • (fixpoint (rootTree _)).2) _ = _
         simp
       · show (ν Set.univ • (fixpoint (rootTree _)).2) _ = _
-        rw [Set.inter_univ, Measure.smul_apply, smul_eq_mul, mul_comm]
+        rw [Set.inter_univ, smul_apply, smul_eq_mul, mul_comm]
         rfl
     · rw [measure_congr_tree (fixpoint_of_done (t := ⟨.leaf (.pure c), ν⟩) rfl) _]
       show ν _ = _

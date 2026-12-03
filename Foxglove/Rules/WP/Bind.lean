@@ -456,7 +456,7 @@ lemma WPBindC_core {α β : Type} {m : Type → Type} [Monad m]
       rw [Measure.le_preserves_measure (h := le_of_eq hTms) (μ := P₁.μ) (hu := hE),
         hP₁mix E (by rw [← hTms]; exact hE)]
       refine tsum_congr fun i ↦ ?_
-      rw [Measure.smul_apply, smul_eq_mul,
+      rw [smul_apply, smul_eq_mul,
         Measure.le_preserves_measure (h := le_of_eq hTms) (μ := ρ i) (hu := hE)]
     rw [fixpoint_sum' (P₁.μ.cast T.ms) (fun i : ν.support ↦ HSMul.hSMul (ν i) ((ρ i).cast T.ms))
       hf (h𝓜T G hG')]
@@ -465,7 +465,7 @@ lemma WPBindC_core {α β : Type} {m : Type → Type} [Monad m]
       show (Sf i).μ G = (fixpoint ⟨T, (ρ i).cast T.ms⟩).2 G from PSpace.μ_mk_apply _ _ _,
       measure_congr_tree (fixpoint_smul (ν i) ((ρ i).cast T.ms)) G]
     show (HSMul.hSMul (ν i) (fixpoint ⟨T, (ρ i).cast T.ms⟩).2) G = _
-    rw [Measure.smul_apply, smul_eq_mul]
+    rw [smul_apply, smul_eq_mul]
   show own (⟨(B : PSp Ω), hbfB⟩ : BoundedFootprintSpace Bool)
     ⊢ 𝒞⟨ν⟩ v; Q v (result (run (Cb >>= Fb) μ₀))
   rw [jointConditioning_def]

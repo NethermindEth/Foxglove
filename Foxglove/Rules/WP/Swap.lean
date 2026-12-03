@@ -371,7 +371,7 @@ lemma CWPSwap_core {α β : Type} {m' : Type → Type} [Interp.BernoulliInterpre
       rw [Measure.le_preserves_measure (h := le_of_eq hTms) (μ := P₀.μ) (hu := hE),
         hP₀mix E (by rw [← hTms]; exact hE)]
       refine tsum_congr fun i ↦ ?_
-      rw [Measure.smul_apply, smul_eq_mul,
+      rw [smul_apply, smul_eq_mul,
         Measure.le_preserves_measure (h := le_of_eq hTms) (μ := ρ i) (hu := hE)]
     rw [fixpoint_sum' (P₀.μ.cast T.ms) (fun i : μ.support ↦ HSMul.hSMul (μ i) ((ρ i).cast T.ms))
       hf (h𝓜T G hG')]
@@ -380,7 +380,7 @@ lemma CWPSwap_core {α β : Type} {m' : Type → Type} [Interp.BernoulliInterpre
       show (Sf i).μ G = (fixpoint ⟨T, (ρ i).cast T.ms⟩).2 G from PSpace.μ_mk_apply _ _ _,
       measure_congr_tree (fixpoint_smul (μ i) ((ρ i).cast T.ms)) G]
     show (HSMul.hSMul (μ i) (fixpoint ⟨T, (ρ i).cast T.ms⟩).2) G = _
-    rw [Measure.smul_apply, smul_eq_mul]
+    rw [smul_apply, smul_eq_mul]
   show own (⟨(B : PSp Ω), hbfB⟩ : BoundedFootprintSpace Bool)
     ⊢ jointConditioning μ (fun v ↦ Q v (result (run C μ₀)))
   rw [jointConditioning_def]
