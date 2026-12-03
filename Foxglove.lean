@@ -1,3 +1,4 @@
+import Foxglove.Adequacy
 import Foxglove.Algebra.MeasureOnSpace
 import Foxglove.Algebra.OURA
 import Foxglove.Algebra.PMF
