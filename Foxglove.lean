@@ -1,3 +1,4 @@
+import Foxglove.Adequacy
 import Foxglove.Algebra.MeasureOnSpace
 import Foxglove.Algebra.OURA
 import Foxglove.Algebra.PMF
@@ -9,8 +10,7 @@ import Foxglove.Example
 import Foxglove.Interp.Bernoulli.Basic
 import Foxglove.Interp.Bernoulli.Example
 import Foxglove.Interp.Bernoulli.Helper
-import Foxglove.Interp.OracleComp.Basic
-import Foxglove.Interp.OracleComp.ROM
+import Foxglove.Interp.Bernoulli.Sampling
 import Foxglove.RuleProofs
 import Foxglove.Rules
 import Foxglove.Rules.Conditioning

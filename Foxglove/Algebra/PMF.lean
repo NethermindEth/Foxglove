@@ -2,7 +2,7 @@ module
 
 public import Foxglove.Algebra.MeasureOnSpace
 
-@[expose] public section
+public section
 namespace Foxglove
 
 open ProbSpace
@@ -22,6 +22,10 @@ The measure of a `PMF` on the full σ-algebra, products, and integration against
 def _root_.PMF.toMeasureWithMs {A : Type} (μ : PMF A) (ms : MeasurableSpace A) : @MeasureTheory.Measure A ms :=
   @μ.toMeasure A ms
 
+lemma _root_.PMF.toMeasureWithMs_def {A : Type} (μ : PMF A) (ms : MeasurableSpace A) :
+    μ.toMeasureWithMs ms = @μ.toMeasure A ms := by
+  rfl
+
 /-- The Dirac distribution. -/
 abbrev δ {A : Type} (v : A) : PMF A := PMF.pure v
 
@@ -30,15 +34,15 @@ noncomputable
 def product (μ₁ : PMF α) (μ₂ : PMF β) : PMF (α × β) :=
   let prf : HasSum (fun (a, b) => μ₁ a * μ₂ b) 1 := (by
       have h : ∑' (p : α × β), μ₁ p.1 * μ₂ p.2 = 1 := by
-        simp_rw [ENNReal.tsum_prod', ENNReal.tsum_mul_left, ENNReal.tsum_mul_right,
+        simp_rw [tsum_prod', ENNReal.tsum_mul_left, ENNReal.tsum_mul_right,
           PMF.tsum_coe, mul_one]
-      convert h ▸ ENNReal.summable.hasSum)
+      convert h ▸ CompleteLattice.summable.hasSum)
   ⟨fun ((a, b) : (α × β)) => μ₁ a * μ₂ b, prf⟩
 
 scoped infix:69 " ⊗ " => product
 
 lemma product_apply (μ₁ : PMF α) (μ₂ : PMF β) (a : α) (b : β) :
-    (μ₁ ⊗ μ₂) (a, b) = μ₁ a * μ₂ b := rfl
+    (μ₁ ⊗ μ₂) (a, b) = μ₁ a * μ₂ b := by rfl
 
 set_option linter.style.haveILetI false in
 /-- The product law gives a rectangle the product of the marginal masses. -/
@@ -51,7 +55,7 @@ lemma product_toMeasure_prod (μ₁ : PMF α) (μ₂ : PMF β) (A : Set α) (B :
   rw [PMF.toMeasure_apply _ MeasurableSpace.measurableSet_top,
     PMF.toMeasure_apply _ MeasurableSpace.measurableSet_top,
     PMF.toMeasure_apply _ MeasurableSpace.measurableSet_top,
-    ENNReal.tsum_prod', ← ENNReal.tsum_mul_right]
+    tsum_prod', ← ENNReal.tsum_mul_right]
   refine tsum_congr fun a ↦ ?_
   rw [← ENNReal.tsum_mul_left]
   refine tsum_congr fun b ↦ ?_
@@ -100,7 +104,7 @@ lemma bind_fibre_ac {γ X : Type} {_ : MeasurableSpace X} {ν : PMF γ} {μX : M
   obtain ⟨N, hFN, hNmeas, hN⟩ := exists_measurable_superset_of_null hF
   refine measure_mono_null hFN ?_
   rw [h, Measure.bind_apply hNmeas measurable_from_top.aemeasurable, pmf_lintegral_eq_tsum] at hN
-  exact (mul_eq_zero.1 (ENNReal.tsum_eq_zero.1 hN ⟨v, hv⟩)).resolve_right
+  exact (mul_eq_zero.1 (tsum_eq_zero_iff.1 hN ⟨v, hv⟩)).resolve_right
     ((PMF.mem_support_iff _ _).1 hv)
 
 set_option linter.style.haveILetI false in
@@ -150,10 +154,14 @@ abbrev π₁ {α β : Type} : α × β → α := Prod.fst
 noncomputable def fuse (μ : PMF α) (κ : α → PMF β) : PMF (α × β) :=
   ⟨fun (v, w) => μ v * (κ v w), by
     have h : ∑' (p : α × β), μ p.1 * κ p.1 p.2 = 1 := by
-      simp_rw [ENNReal.tsum_prod', ENNReal.tsum_mul_left, PMF.tsum_coe, mul_one, PMF.tsum_coe]
-    convert h ▸ ENNReal.summable.hasSum⟩
+      simp_rw [tsum_prod', ENNReal.tsum_mul_left, PMF.tsum_coe, mul_one, PMF.tsum_coe]
+    convert h ▸ CompleteLattice.summable.hasSum⟩
 
 scoped infix:69 " -< " => fuse
+
+lemma fuse_apply (μ : PMF α) (κ : α → PMF β) (v : α) (w : β) :
+    (μ -< κ) (v, w) = μ v * κ v w := by
+  rfl
 
 /-- Fusing is binding: draw `v` from `μ`, then `w` from `κ v`, and report the pair. -/
 lemma fuse_eq_bind {μ : PMF α} {κ : α → PMF β} :

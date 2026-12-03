@@ -10,7 +10,7 @@ public import Iris.BI.BI
 public import Mathlib.Algebra.Group.Pi.Basic
 public import Mathlib.Algebra.Group.Prod
 public import Mathlib.Algebra.Order.Monoid.Unbundled.Basic
-public import Mathlib.Data.Setoid.Basic
+public import Mathlib.Order.Setoid.Basic
 public import Mathlib.Order.UpperLower.CompleteLattice
 
 /-!
@@ -33,7 +33,7 @@ connectives (`and`, `or`, `imp`, `sep`, `wand`, `persistently`, `pure`, `emp`, `
 * `UpperSetBI.OURAProp` : upper sets up to mutual entailment, a `BI`
 -/
 
-@[expose] public section
+section
 
 namespace Iris
 
@@ -44,8 +44,8 @@ namespace Iris
   - validity is downward closed: `a ≤ b → ✓ b → ✓ a`
   - validity of multiplication cancels on the right: `✓ (a * b) → ✓ a`
   - multiplication on the right is monotone: `a ≤ b → a * c ≤ b * c` -/
-class OrderedUnitalResourceAlgebra (M : Type*) extends
-    CommMonoid M, Preorder M, MulRightMono M where
+public class OrderedUnitalResourceAlgebra (M : Type*) extends
+  CommMonoid M, Preorder M, MulRightMono M where
   /-- The validity predicate, written `✓`. -/
   valid : M → Prop
   valid_one : valid (1 : M)
@@ -64,6 +64,8 @@ variable {I M : Type*} [OrderedUnitalResourceAlgebra M]
 
 instance : MulRightMono M := ⟨fun _ _ _ h ↦ mul_left_mono h⟩
 
+public section
+
 /-- A resource algebra on `M` is lifted pointwise to a resource algebra on `I → M`,
 validity being required of every component. -/
 instance {I : Type*} : OrderedUnitalResourceAlgebra (I → M) where
@@ -74,23 +76,27 @@ instance {I : Type*} : OrderedUnitalResourceAlgebra (I → M) where
   elim := by intro _ _ _ h; exact fun i => mul_left_mono (h i)
 
 /-- An ordered unital resource algebra does not care about step-indexing, so it carries the
-discrete OFE. -/
-instance instOFE : OFE M := OFE.ofDiscrete M
-
-instance instOFEDiscrete : OFE.Discrete M := ⟨id⟩
+discrete OFE.  Not an instance: the OFE instance is the one `instCMRA` carries, so that the
+validity `✓` of iris-lean, which is indexed by the OFE, is found through the CMRA. -/
+abbrev discreteOFE : OFE M := OFE.ofDiscrete M
 
 /-- An ordered unital resource algebra is a discrete CMRA whose core is the unit. -/
 instance instCMRA : CMRA M :=
+  letI : OFE M := discreteOFE
+  haveI : OFE.Discrete M := ⟨id⟩
   CMRA.ofDiscreteTotal (fun _ ↦ 1) (· * ·) valid
     (fun x y z ↦ (mul_assoc x y z).symm) mul_comm one_mul (fun _ ↦ rfl)
-    (fun _ _ _ ↦ ⟨1, (one_mul 1).symm⟩) (fun _ _ ↦ valid_mul)
+    (fun _ _ ↦ valid_mul) (fun _ _ ↦ ⟨1, (one_mul 1).symm⟩)
 
-@[simp]
-abbrev carrier := M
+instance instOFEDiscrete : OFE.Discrete M := ⟨id⟩
 
 end
 
-@[reducible]
+end
+
+public section
+
+@[reducible, expose]
 def subalgebra
   {α : Type*} {p : α → Prop} (i : OrderedUnitalResourceAlgebra α)
   (hu : p i.one) (hc : ∀ x y : α, p x → p y → p (i.mul x y))
@@ -249,7 +255,7 @@ lemma quotientMul_commutes_out
 
 instance instUCMRA
   {M : Type*} [ra : OrderedUnitalResourceAlgebra M]
-  : Iris.UCMRA M := {
+  : Iris.UCMRA M := Iris.UORA.ofUCMRAData {
   unit := ra.one
   unit_valid := ra.valid_one
   unit_left_id := by
@@ -259,11 +265,15 @@ instance instUCMRA
   pcore_unit := by rfl
 }
 
+end
+
 end OrderedUnitalResourceAlgebra
 
 namespace UpperSetBI
 
 variable {M : Type} [OrderedUnitalResourceAlgebra M]
+
+public section
 
 def true : UpperSet M := {
   carrier := Set.univ
@@ -314,9 +324,11 @@ def sep (P Q : UpperSet M) : UpperSet M := {
     grind
 }
 
+@[expose]
 def entail (P Q : UpperSet M) : Prop :=
   ∀ m, ✓m → m ∈ P → m ∈ Q
 
+@[expose]
 def bientail (P Q : UpperSet M) : Prop :=
   entail P Q ∧ entail Q P
 
@@ -358,7 +370,6 @@ def persistently (P : UpperSet M) : UpperSet M := {
   upper' := by intro _ _ _ h; exact h
 }
 
-@[simp]
 def wand (P Q : UpperSet M) : UpperSet M := {
   carrier := {a | ∀ b, ✓ (a * b) → b ∈ P → (a * b) ∈ Q}
   upper' := by
@@ -368,7 +379,6 @@ def wand (P Q : UpperSet M) : UpperSet M := {
     exact Q.upper' hab (ha b hvab hPb)
 }
 
-@[simp]
 def imp (P Q : UpperSet M) : UpperSet M := {
   carrier := {a | ∀ b, a ≤ b → ✓ b → b ∈ P → b ∈ Q}
   upper' := by
@@ -376,7 +386,6 @@ def imp (P Q : UpperSet M) : UpperSet M := {
     exact ha b (le_trans hac hcb) hvb hPb
 }
 
-@[simp]
 def emp : UpperSet M := {
   carrier := {a | 1 ≤ a}
   upper' := by
@@ -385,7 +394,51 @@ def emp : UpperSet M := {
     apply le_trans <;> aesop
 }
 
+end
+
+/-! ### Membership in the connectives
+
+The connectives above are opaque outside this module; these characterise them. -/
+
+public section
+
+lemma mem_true {a : M} : Iff (a ∈ (true : UpperSet M)) True := by rfl
+
+lemma mem_false {a : M} : Iff (a ∈ (false : UpperSet M)) False := by rfl
+
+lemma mem_pure {φ : Prop} {a : M} : Iff (a ∈ (pure φ : UpperSet M)) φ := by rfl
+
+lemma mem_own {b a : M} : Iff (a ∈ own b) (b ≤ a) := by rfl
+
+lemma mem_and {P Q : UpperSet M} {a : M} : Iff (a ∈ and P Q) (a ∈ P ∧ a ∈ Q) := by rfl
+
+lemma mem_or {P Q : UpperSet M} {a : M} : Iff (a ∈ or P Q) (a ∈ P ∨ a ∈ Q) := by rfl
+
+lemma mem_sep {P Q : UpperSet M} {a : M} :
+    Iff (a ∈ sep P Q) (∃ b₁ b₂ : M, b₁ * b₂ ≤ a ∧ b₁ ∈ P ∧ b₂ ∈ Q) := by rfl
+
+lemma mem_sForall {Ψ : UpperSet M → Prop} {a : M} :
+    Iff (a ∈ sForall Ψ) (∀ p, Ψ p → a ∈ p) := by rfl
+
+lemma mem_sExists {Ψ : UpperSet M → Prop} {a : M} :
+    Iff (a ∈ sExists Ψ) (∃ p, Ψ p ∧ a ∈ p) := by rfl
+
+lemma mem_persistently {P : UpperSet M} {a : M} : Iff (a ∈ persistently P) ((1 : M) ∈ P) := by
+  rfl
+
+lemma mem_wand {P Q : UpperSet M} {a : M} :
+    Iff (a ∈ wand P Q) (∀ b, ✓ (a * b) → b ∈ P → a * b ∈ Q) := by rfl
+
+lemma mem_imp {P Q : UpperSet M} {a : M} :
+    Iff (a ∈ imp P Q) (∀ b, a ≤ b → ✓ b → b ∈ P → b ∈ Q) := by rfl
+
+lemma mem_emp {a : M} : Iff (a ∈ (emp : UpperSet M)) ((1 : M) ≤ a) := by rfl
+
+end
+
 /-! ### Basic algebraic helpers -/
+
+public section
 
 lemma valid_mul_l {a b : M} (h : ✓ (a * b)) : ✓ a := valid_mul h
 
@@ -565,20 +618,18 @@ def map₂ (f : UpperSet M → UpperSet M → UpperSet M)
     OURAProp M → OURAProp M → OURAProp M :=
   Quotient.map₂ f fun _ _ h₁ _ _ h₂ ↦ hf h₁ h₂
 
-/-- `n`-equivalence on the quotient is plain equality, so it is a discrete (C)OFE.
-The `OFE` instance comes from `COFE.toOFE`. -/
 instance : Iris.COFE (OURAProp M) := Iris.COFE.ofDiscrete _
 
 /--
-It's annoying to type `Quotient.mk _` but the abstraction buys nothing, so make this transparent.
+It's annoying to type `Quotient.mk _`.
 -/
-@[simp, grind =]
-abbrev fmk {M} [OrderedUnitalResourceAlgebra M] (a : UpperSet M) : OURAProp M := Quotient.mk _ a
+def fmk {M} [OrderedUnitalResourceAlgebra M] (a : UpperSet M) : OURAProp M := Quotient.mk _ a
 
 @[reducible]
 instance : Coe (UpperSet M) (OURAProp M) := ⟨fmk⟩
 
-instance : Iris.BI.BIBase (OURAProp M) where
+set_option warn.classDefReducibility false in
+def biBase : Iris.BI.BIBase (OURAProp M) where
   Entails := Quotient.lift₂ entail fun _ _ _ _ h₁ h₂ ↦ entail_eq_of_bientail h₁ h₂
   emp := fmk emp
   pure P := fmk (pure P)
@@ -591,6 +642,8 @@ instance : Iris.BI.BIBase (OURAProp M) where
   wand := map₂ wand fun h₁ h₂ ↦ bientail_wand h₁ h₂
   persistently := map persistently fun h ↦ bientail_persistently h
   later := id
+
+instance : Iris.BI.BIBase (OURAProp M) := biBase
 
 /-- On the quotient, `n`-equivalence is plain equality. -/
 theorem dist_iff_eq {n : ℕ} {x y : OURAProp M} : Iris.OFE.Dist n x y ↔ x = y := Iff.rfl
@@ -629,12 +682,12 @@ instance : Iris.BI (OURAProp M) where
   sForall_ne := by
     intro n P₁ P₂ h
     have h' : P₁ = P₂ := Iris.liftRel_eq.mp h
-    rw [h']
+    subst h'
     exact dist_iff_eq.2 rfl
   sExists_ne := by
     intro n P₁ P₂ h
     have h' : P₁ = P₂ := Iris.liftRel_eq.mp h
-    rw [h']
+    subst h'
     exact dist_iff_eq.2 rfl
   sep_ne := nonExpansive₂_of_dist_eq
   wand_ne := nonExpansive₂_of_dist_eq
@@ -753,7 +806,7 @@ instance : Iris.BI (OURAProp M) where
     intro P
     induction P using Quotient.ind
     exact entail_persistently_idem_2
-  persistently_emp_2 := entail_persistently_emp_2
+  persistently_emp_2 := by exact entail_persistently_emp_2
   persistently_and_2 := by
     intro P Q
     induction P using Quotient.ind
@@ -769,8 +822,8 @@ instance : Iris.BI (OURAProp M) where
     induction P using Quotient.ind
     induction Q using Quotient.ind
     exact entail_persistently_absorb_l
-  later_mono := id
-  later_intro := entails_rfl
+  later_mono := by exact id
+  later_intro := by exact entails_rfl
   later_sForall_2 := by
     intro Φ m hm h r hΦ
     exact h (imp (pure (Φ r)) r)
@@ -779,14 +832,170 @@ instance : Iris.BI (OURAProp M) where
     rintro Φ m _ ⟨r, hΦ, hr⟩
     exact Or.inr ⟨and (pure (Φ r)) r,
       ⟨r, rfl⟩, hΦ, hr⟩
-  later_sep := fun {_ _} ↦ ⟨entails_rfl, entails_rfl⟩
-  later_persistently := fun {_} ↦ ⟨entails_rfl, entails_rfl⟩
+  later_sep := by exact fun {_ _} ↦ ⟨entails_rfl, entails_rfl⟩
+  later_persistently := by exact fun {_} ↦ ⟨entails_rfl, entails_rfl⟩
   later_false_em := by
     intro P
     induction P using Quotient.ind
     exact fun _ _ hP ↦ Or.inr fun _ _ _ hb ↦ hb.elim
 
+def Sat (P : OURAProp M) (m : M) : Prop :=
+  Quotient.liftOn P (fun U ↦ ✓m ∧ m ∈ U) fun _ _ h ↦
+    propext ⟨fun ⟨hv, hm⟩ ↦ ⟨hv, h.1 m hv hm⟩, fun ⟨hv, hm⟩ ↦ ⟨hv, h.2 m hv hm⟩⟩
+
+theorem sat_fmk {U : UpperSet M} {m : M} : Iff ((fmk U).Sat m) (✓m ∧ m ∈ U) := by rfl
+
+theorem sat_valid {P : OURAProp M} {m : M} (h : P.Sat m) : ✓m := by
+  induction P using Quotient.ind
+  exact h.1
+
+theorem sat_mono {P : OURAProp M} {a b : M} (h : P.Sat a) (hab : a ≤ b) (hb : ✓b) :
+    P.Sat b := by
+  induction P using Quotient.ind with
+  | _ U =>
+  exact ⟨hb, U.upper' hab h.2⟩
+
+theorem entails_iff {P Q : OURAProp M} :
+    Iff (BI.BIBase.Entails P Q) (∀ m, P.Sat m → Q.Sat m) := by
+  induction P using Quotient.ind
+  induction Q using Quotient.ind
+  exact ⟨fun h m hm ↦ ⟨hm.1, h m hm.1 hm.2⟩, fun h m hv hm ↦ (h m ⟨hv, hm⟩).2⟩
+
+theorem ext {P Q : OURAProp M} (h : ∀ m, Iff (P.Sat m) (Q.Sat m)) : P = Q := by
+  induction P using Quotient.ind
+  induction Q using Quotient.ind
+  exact Quotient.sound ⟨fun m hv hm ↦ ((h m).1 ⟨hv, hm⟩).2, fun m hv hm ↦ ((h m).2 ⟨hv, hm⟩).2⟩
+
+theorem exists_fmk (P : OURAProp M) : ∃ U, P = fmk U := by
+  obtain ⟨U, hU⟩ := Quotient.exists_rep P
+  exact ⟨U, hU.symm⟩
+
+theorem sat_pure {φ : Prop} {m : M} :
+    Iff ((BI.BIBase.pure φ : OURAProp M).Sat m) (✓m ∧ φ) := by rfl
+
+theorem sat_emp {m : M} : Iff ((BI.BIBase.emp : OURAProp M).Sat m) (✓m ∧ 1 ≤ m) := by rfl
+
+theorem sat_and {P Q : OURAProp M} {m : M} :
+    Iff ((BI.BIBase.and P Q).Sat m) (P.Sat m ∧ Q.Sat m) := by
+  induction P using Quotient.ind with
+  | _ U =>
+  induction Q using Quotient.ind with
+  | _ V =>
+  show Iff (✓m ∧ m ∈ UpperSetBI.and U V) ((✓m ∧ m ∈ U) ∧ (✓m ∧ m ∈ V))
+  rw [mem_and]
+  tauto
+
+theorem sat_or {P Q : OURAProp M} {m : M} :
+    Iff ((BI.BIBase.or P Q).Sat m) (P.Sat m ∨ Q.Sat m) := by
+  induction P using Quotient.ind with
+  | _ U =>
+  induction Q using Quotient.ind with
+  | _ V =>
+  show Iff (✓m ∧ m ∈ UpperSetBI.or U V) ((✓m ∧ m ∈ U) ∨ (✓m ∧ m ∈ V))
+  rw [mem_or]
+  tauto
+
+theorem sat_sep {P Q : OURAProp M} {m : M} :
+    Iff ((BI.BIBase.sep P Q).Sat m) (✓m ∧ ∃ b₁ b₂, b₁ * b₂ ≤ m ∧ P.Sat b₁ ∧ Q.Sat b₂) := by
+  induction P using Quotient.ind with
+  | _ U =>
+  induction Q using Quotient.ind with
+  | _ V =>
+  show Iff (✓m ∧ m ∈ UpperSetBI.sep U V)
+    (✓m ∧ ∃ b₁ b₂, b₁ * b₂ ≤ m ∧ (✓b₁ ∧ b₁ ∈ U) ∧ (✓b₂ ∧ b₂ ∈ V))
+  rw [mem_sep]
+  constructor
+  · rintro ⟨hv, b₁, b₂, hle, h₁, h₂⟩
+    have hv₁₂ := valid_mono hle hv
+    exact ⟨hv, b₁, b₂, hle, ⟨valid_mul_l hv₁₂, h₁⟩, ⟨valid_mul_r hv₁₂, h₂⟩⟩
+  · rintro ⟨hv, b₁, b₂, hle, ⟨_, h₁⟩, ⟨_, h₂⟩⟩
+    exact ⟨hv, b₁, b₂, hle, h₁, h₂⟩
+
+theorem sat_wand {P Q : OURAProp M} {m : M} :
+    Iff ((BI.BIBase.wand P Q).Sat m) (✓m ∧ ∀ b, ✓(m * b) → P.Sat b → Q.Sat (m * b)) := by
+  induction P using Quotient.ind with
+  | _ U =>
+  induction Q using Quotient.ind with
+  | _ V =>
+  show Iff (✓m ∧ m ∈ UpperSetBI.wand U V)
+    (✓m ∧ ∀ b, ✓(m * b) → (✓b ∧ b ∈ U) → (✓(m * b) ∧ m * b ∈ V))
+  rw [mem_wand]
+  constructor
+  · rintro ⟨hv, h⟩
+    exact ⟨hv, fun b hmb hb ↦ ⟨hmb, h b hmb hb.2⟩⟩
+  · rintro ⟨hv, h⟩
+    exact ⟨hv, fun b hmb hb ↦ (h b hmb ⟨valid_mul_r hmb, hb⟩).2⟩
+
+theorem sat_imp {P Q : OURAProp M} {m : M} :
+    Iff ((BI.BIBase.imp P Q).Sat m) (✓m ∧ ∀ b, m ≤ b → P.Sat b → Q.Sat b) := by
+  induction P using Quotient.ind with
+  | _ U =>
+  induction Q using Quotient.ind with
+  | _ V =>
+  show Iff (✓m ∧ m ∈ UpperSetBI.imp U V)
+    (✓m ∧ ∀ b, m ≤ b → (✓b ∧ b ∈ U) → (✓b ∧ b ∈ V))
+  rw [mem_imp]
+  constructor
+  · rintro ⟨hv, h⟩
+    exact ⟨hv, fun b hmb hb ↦ ⟨hb.1, h b hmb hb.1 hb.2⟩⟩
+  · rintro ⟨hv, h⟩
+    exact ⟨hv, fun b hmb hvb hb ↦ (h b hmb ⟨hvb, hb⟩).2⟩
+
+theorem sat_persistently {P : OURAProp M} {m : M} :
+    Iff ((BI.BIBase.persistently P).Sat m) (✓m ∧ P.Sat 1) := by
+  induction P using Quotient.ind with
+  | _ U =>
+  show Iff (✓m ∧ m ∈ UpperSetBI.persistently U) (✓m ∧ (✓(1 : M) ∧ (1 : M) ∈ U))
+  rw [mem_persistently]
+  exact ⟨fun ⟨hv, h⟩ ↦ ⟨hv, valid_one, h⟩, fun ⟨hv, _, h⟩ ↦ ⟨hv, h⟩⟩
+
+theorem sat_sForall {Ψ : OURAProp M → Prop} {m : M} :
+    Iff ((BI.BIBase.sForall Ψ : OURAProp M).Sat m) (✓m ∧ ∀ P, Ψ P → P.Sat m) := by
+  show Iff (✓m ∧ m ∈ UpperSetBI.sForall fun p ↦ Ψ (fmk p)) _
+  rw [mem_sForall]
+  constructor
+  · rintro ⟨hv, h⟩
+    refine ⟨hv, fun P hP ↦ ?_⟩
+    obtain ⟨U, rfl⟩ := exists_fmk P
+    exact sat_fmk.2 ⟨hv, h U hP⟩
+  · rintro ⟨hv, h⟩
+    exact ⟨hv, fun p hp ↦ (sat_fmk.1 (h _ hp)).2⟩
+
+theorem sat_sExists {Ψ : OURAProp M → Prop} {m : M} :
+    Iff ((BI.BIBase.sExists Ψ : OURAProp M).Sat m) (∃ P, Ψ P ∧ P.Sat m) := by
+  show Iff (✓m ∧ m ∈ UpperSetBI.sExists fun p ↦ Ψ (fmk p)) _
+  rw [mem_sExists]
+  constructor
+  · rintro ⟨hv, p, hp, hm⟩
+    exact ⟨fmk p, hp, sat_fmk.2 ⟨hv, hm⟩⟩
+  · rintro ⟨P, hP, hm⟩
+    obtain ⟨U, rfl⟩ := exists_fmk P
+    obtain ⟨hv, hm⟩ := sat_fmk.1 hm
+    exact ⟨hv, U, hP, hm⟩
+
+theorem sat_forall {α : Sort _} {P : α → OURAProp M} {m : M} :
+    Iff ((BI.BIBase.forall P).Sat m) (✓m ∧ ∀ x, (P x).Sat m) := by
+  show Iff ((BI.BIBase.sForall fun p ↦ ∃ a, P a = p : OURAProp M).Sat m) _
+  rw [sat_sForall]
+  constructor
+  · rintro ⟨hv, h⟩
+    exact ⟨hv, fun x ↦ h _ ⟨x, rfl⟩⟩
+  · rintro ⟨hv, h⟩
+    exact ⟨hv, fun _ ⟨x, hx⟩ ↦ hx ▸ h x⟩
+
+theorem sat_exists {α : Sort _} {P : α → OURAProp M} {m : M} :
+    Iff ((BI.BIBase.exists P).Sat m) (∃ x, (P x).Sat m) := by
+  show Iff ((BI.BIBase.sExists fun p ↦ ∃ a, P a = p : OURAProp M).Sat m) _
+  rw [sat_sExists]
+  constructor
+  · rintro ⟨_, ⟨x, rfl⟩, h⟩
+    exact ⟨x, h⟩
+  · rintro ⟨x, h⟩
+    exact ⟨_, ⟨x, rfl⟩, h⟩
+
 end OURAProp
+
+end
 
 end UpperSetBI
 

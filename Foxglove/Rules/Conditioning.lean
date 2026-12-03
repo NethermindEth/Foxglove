@@ -2,7 +2,7 @@ module
 
 public import Foxglove.Rules.Sure
 
-@[expose] public section
+public section
 namespace Foxglove
 
 open ProbSpace
@@ -17,6 +17,33 @@ noncomputable section
 What `𝒞⟨μ⟩ v; K v` satisfies at the level of resources: monotonicity, framing, and how a
 conditioning is unpacked into a mixture of fibres (`cond_elim`).  `valuePost` is a
 conditioning on a law, so it is read off a resource the same way (`valuePost_elim`). -/
+
+lemma sat_jointConditioning {A : Type} {μ : PMF A} {K : A → FProp}
+    {r : BoundedFootprintSpace Bool} :
+    (jointConditioning μ K).Sat r ↔ ✓r ∧ ∃ (m : PSpace Ω)
+      (κ : ProbabilityTheory.TrivialMarkovKernel A m) (hbf : HasBoundedFootprint (m : PSp Ω))
+      (c : BoundedFootprintSpace Bool),
+      (⟨(m : PSp Ω), hbf⟩ : BoundedFootprintSpace Bool) * c ≤ r ∧
+      m.μ = (μ.toMeasureWithMs ⊤).bind κ ∧
+      ∀ v : μ.support, (iprop(ownP (κ v) -∗ K v) : FProp).Sat c := by
+  rw [jointConditioning_def]
+  constructor
+  · intro h
+    obtain ⟨m, h⟩ := sat_exists.1 h
+    obtain ⟨κ, h⟩ := sat_exists.1 h
+    obtain ⟨hv, b₁, b₂, hle, hown, hrest⟩ := sat_sep.1 h
+    obtain ⟨_, hbf, hmb₁⟩ := sat_ownP.1 hown
+    obtain ⟨_, c₁, c₂, hle', hmix, hall⟩ := sat_sep.1 hrest
+    have hc₂b₂ : c₂ ≤ b₂ := le_trans (by rw [mul_comm]; exact le_mul_of_one_le PSp.one_le) hle'
+    exact ⟨hv, m, κ, hbf, c₂,
+      le_trans (mul_le_mul_right_le hmb₁ c₂) (le_trans (mul_le_mul_left_le hc₂b₂ b₁) hle),
+      (sat_pure.1 hmix).2, (sat_forall.1 hall).2⟩
+  · rintro ⟨hv, m, κ, hbf, c, hle, hmix, hall⟩
+    have hvmc := valid_mono hle hv
+    exact sat_exists.2 ⟨m, sat_exists.2 ⟨κ, sat_sep.2 ⟨hv, _, _, hle,
+      sat_ownP.2 ⟨valid_mul_l hvmc, hbf, le_refl _⟩,
+      sat_sep.2 ⟨valid_mul_r hvmc, 1, c, le_of_eq (one_mul c), sat_pure.2 ⟨valid_one, hmix⟩,
+        sat_forall.2 ⟨valid_mul_r hvmc, hall⟩⟩⟩⟩⟩
 
 set_option linter.style.haveILetI false in
 open MeasureTheory in
@@ -34,30 +61,12 @@ theorem cond_elim {γ : Type} {ν : PMF γ} {Kc : γ → FProp} {r : BoundedFoot
           X.val = ((show PSpace Ω from ⟨⟨s.ms, (w v).1⟩, (w v).2⟩) : PSp Ω) ∧
             (own X ⊢ Kc v) := by
   classical
-  obtain ⟨Kr, rfl⟩ : ∃ Kr : γ → UpperSet (BoundedFootprintSpace Bool), Kc = fun v ↦ fmk (Kr v) :=
-    ⟨fun v ↦ (Kc v).out, funext fun v ↦ (Quotient.out_eq _).symm⟩
-  have hr := h r hv (le_refl r)
-  obtain ⟨q, ⟨m, hq⟩, hqr⟩ := hr
-  obtain ⟨q', ⟨ℓ, hq'⟩, hq'r⟩ := (Quotient.exact hq).2 r hv hqr
-  obtain ⟨b₁, b₂, hle, hown, hrest⟩ := (Quotient.exact hq').2 r hv hq'r
-  obtain ⟨c₁, c₂, hle', hmix, hall⟩ := hrest
-  obtain ⟨r₁, ⟨hbfm, hr₁⟩, hb₁⟩ := hown
-  have hmb₁ := (Quotient.exact hr₁).2 b₁
-    (valid_mono (le_trans (le_mul_of_one_le PSp.one_le) hle) hv) hb₁
   -- `m` and the continuation's frame `c₂` compose, as in `C_FALSE`
-  have hc₂b₂ : c₂ ≤ b₂ := by
-    refine le_trans ?_ hle'
-    rw [mul_comm]
-    exact le_mul_of_one_le PSp.one_le
-  have hmc₂r : (⟨(m : PSp Ω), hbfm⟩ : BoundedFootprintSpace Bool) * c₂ ≤ r :=
-    le_trans (mul_le_mul_right_le hmb₁ c₂) (le_trans (mul_le_mul_left_le hc₂b₂ b₁) hle)
+  obtain ⟨-, m, ℓ, hbfm, c₂, hmc₂r, hmix, hall⟩ :=
+    sat_jointConditioning.1 (sat_of_own_entails hv h)
   have hvmc₂ : ✓((⟨(m : PSp Ω), hbfm⟩ : BoundedFootprintSpace Bool) * c₂) :=
     valid_mono hmc₂r hv
-  have hb₂r : b₂ ≤ r := by
-    refine le_trans ?_ hle
-    rw [mul_comm]
-    exact le_mul_of_one_le PSp.one_le
-  have hvc₂ : ✓c₂ := valid_mono (le_trans hc₂b₂ hb₂r) hv
+  have hvc₂ : ✓c₂ := valid_mul_r hvmc₂
   obtain ⟨c₂', hc₂'⟩ : ∃ c : PSpace Ω, c₂.val = (c : PSp Ω) :=
     Option.ne_none_iff_exists'.mp (PSp.valid_def.mp hvc₂)
   obtain ⟨s, hs⟩ : ∃ s : PSpace Ω, PSp.mul ((m : PSp Ω)) (c₂.val) = (s : PSp Ω) :=
@@ -74,7 +83,7 @@ theorem cond_elim {γ : Type} {ν : PMF γ} {Kc : γ → FProp} {r : BoundedFoot
   rw [hc₂'] at hs
   have hcomm : s =ᵢ c₂' ⊕ᵢ m := independentProduct_comm (PSp.mul_inversion hs)
   have hcp := c₂'.2
-  have hsp := s.2
+  have hsp : IsProbabilityMeasure s.μ := PSpace.isProbability
   have hms : m ≤ s := PSpace.le_of_isIndependentProduct_right hcomm
   -- the fibres: tilt `s` along the kernel (on the support)
   let wμ : γ → Measure[s.ms] Ω := fun v ↦
@@ -108,30 +117,40 @@ theorem cond_elim {γ : Type} {ν : PMF γ} {Kc : γ → FProp} {r : BoundedFoot
   · -- the fibre at `v` is owned with the frame, which the continuation turns into `Kc v`
     haveI : IsProbabilityMeasure (ℓ.1 v) := ℓ.2.isProbabilityMeasure v
     let S : PSpace Ω := ⟨⟨s.ms, (w v).1⟩, (w v).2⟩
-    have hS : S =ᵢ c₂' ⊕ᵢ (ℓ v : PSpace Ω) :=
-      ⟨hcomm.1, fun E hE F hF ↦ hrect v hv E F hE hF⟩
+    have hS : S =ᵢ c₂' ⊕ᵢ (ℓ v : PSpace Ω) := by
+      refine PSpace.isIndependentProduct_def.2 ⟨?_, fun E hE F hF ↦ ?_⟩
+      · simp only [S, PSpace.ms_mk, ProbabilityTheory.TrivialMarkovKernel.ms_apply]
+        exact (PSpace.isIndependentProduct_def.1 hcomm).1
+      · rw [ProbabilityTheory.TrivialMarkovKernel.ms_apply] at hF
+        simp only [S, PSpace.μ_mk_apply, ProbabilityTheory.TrivialMarkovKernel.μ_apply]
+        exact hrect v hv E F hE hF
     have hvm : ✓((m : PSp Ω)) := PSp.valid_def.mpr (Option.some_ne_none _)
     have hvk : ✓(((ℓ v : PSpace Ω)) : PSp Ω) := PSp.valid_def.mpr (Option.some_ne_none _)
     have hbfk : HasBoundedFootprint (((ℓ v : PSpace Ω)) : PSp Ω) :=
-      hasBoundedFootprint_congr hvm hvk rfl hbfm
+      hasBoundedFootprint_congr hvm hvk (by
+        rw [ValidPSp.toPSpace_eq hvm rfl, ValidPSp.toPSpace_eq hvk rfl,
+          ProbabilityTheory.TrivialMarkovKernel.ms_apply]) hbfm
     have hval : (c₂ * (⟨((ℓ v : PSpace Ω) : PSp Ω), hbfk⟩ : BoundedFootprintSpace Bool)).val
         = (S : PSp Ω) := by
       show PSp.mul c₂.val _ = _
       rw [hc₂']
-      exact mul_respect_independentProduct hS
+      exact PSp.mul_respect_independentProduct hS
     have hvalid : ✓(c₂ * (⟨((ℓ v : PSpace Ω) : PSp Ω), hbfk⟩ : BoundedFootprintSpace Bool)) := by
       show (c₂ * _).val ≠ (⊤ : PSp Ω)
       rw [hval]
       exact WithTop.coe_ne_top
-    have hmem := hall _ ⟨⟨v, hv⟩, rfl⟩ _ hvalid
-      ⟨_, ⟨hbfk, rfl⟩,
-        le_refl (⟨((ℓ v : PSpace Ω) : PSp Ω), hbfk⟩ : BoundedFootprintSpace Bool)⟩
-    exact ⟨_, hval, fun y _ hy ↦ UpperSet.upper _ hy hmem⟩
+    have hmem := (sat_wand.1 (hall ⟨v, hv⟩)).2 _ hvalid (sat_ownP.2 ⟨valid_mul_r hvalid, hbfk,
+      le_refl (⟨((ℓ v : PSpace Ω) : PSp Ω), hbfk⟩ : BoundedFootprintSpace Bool)⟩)
+    exact ⟨_, hval, own_entails_of_sat hmem⟩
 
 /-- `valuePost` at a given law `ν` of `X`: on the fibre at `x` the result surely is `x` and
 `Q x` holds.  `valuePost X Q` is `∃ ν, condValue ν X Q`. -/
 def condValue {α : Type} (ν : PMF α) (X : RV α) (Q : α → FProp) : FProp :=
   𝒞⟨ν⟩ x; (⌈fun ρ ↦ X ρ = x⌉ ∗ Q x)
+
+lemma condValue_def {α : Type} (ν : PMF α) (X : RV α) (Q : α → FProp) :
+    condValue ν X Q = (𝒞⟨ν⟩ x; (⌈fun ρ ↦ X ρ = x⌉ ∗ Q x)) := by
+  rfl
 
 /-- What owning a resource that satisfies `condValue ν X K` provides: the conditioned space
 as a `ν`-mixture of a kernel, whose fibres each make `X` sure and carry `K` of that value. -/
@@ -143,26 +162,15 @@ lemma condValue_elim {β : Type} {X : RV β} {K : β → FProp} {ν : PMF β}
       (⟨(mm : PSp Ω), hbf⟩ : BoundedFootprintSpace Bool) * R ≤ b ∧
       ∀ v ∈ ν.support, ∀ hk : HasBoundedFootprint ((κ v : PSpace Ω) : PSp Ω),
         own (R * ⟨((κ v : PSpace Ω) : PSp Ω), hk⟩) ⊢ iprop(⌈fun ρ ↦ X ρ = v⌉ ∗ K v) := by
-  obtain ⟨U, hU⟩ : ∃ U : β → UpperSet (BoundedFootprintSpace Bool), K = fun v ↦ fmk (U v) := by
-    choose U hU using fun v ↦ Quotient.exists_rep (K v)
-    exact ⟨U, funext fun v ↦ (hU v).symm⟩
-  subst hU
-  obtain ⟨q', ⟨mm, hq'⟩, hq'b⟩ := h b hv (le_refl b)
-  obtain ⟨q'', ⟨κ, hq''⟩, hq''b⟩ := (Quotient.exact hq').2 b hv hq'b
-  obtain ⟨b₁, b₂, hle, hown, hrest⟩ := (Quotient.exact hq'').2 b hv hq''b
-  obtain ⟨c₁, c₂, hle', hmix, hall⟩ := hrest
-  obtain ⟨r₁, ⟨hbfm, hr₁⟩, hb₁⟩ := hown
-  have hvb₁ : ✓b₁ := valid_mono (le_trans (le_mul_of_one_le PSp.one_le) hle) hv
-  have hmb₁ := (Quotient.exact hr₁).2 b₁ hvb₁ hb₁
-  have hc₂b₂ : c₂ ≤ b₂ := le_trans (by rw [mul_comm]; exact le_mul_of_one_le PSp.one_le) hle'
-  refine ⟨mm, hbfm, κ, c₂, hmix, ?_, ?_⟩
-  · exact le_trans (mul_le_mul_right_le hmb₁ c₂) (le_trans (mul_le_mul_left_le hc₂b₂ b₁) hle)
-  · intro v hv' hk y hvy hy
-    have hvc₂K : ✓(c₂ * ⟨((κ v : PSpace Ω) : PSp Ω), hk⟩) := valid_mono hy hvy
-    have hmem := hall _ ⟨⟨v, hv'⟩, rfl⟩ _ hvc₂K ⟨_, ⟨hk, rfl⟩,
-      (show (⟨((κ v : PSpace Ω) : PSp Ω), hk⟩ : BoundedFootprintSpace Bool)
-        ≤ ⟨((κ v : PSpace Ω) : PSp Ω), hk⟩ from le_refl _)⟩
-    exact (UpperSetBI.sep _ _).upper' hy hmem
+  rw [condValue_def] at h
+  obtain ⟨-, mm, κ, hbfm, c₂, hle, hmix, hall⟩ :=
+    sat_jointConditioning.1 (sat_of_own_entails hv h)
+  refine ⟨mm, hbfm, κ, c₂, hmix, hle, fun v hv' hk ↦ entails_iff.2 fun y hy ↦ ?_⟩
+  obtain ⟨hvy, hc₂Ky⟩ := sat_own.1 hy
+  have hvc₂K : ✓(c₂ * ⟨((κ v : PSpace Ω) : PSp Ω), hk⟩) := valid_mono hc₂Ky hvy
+  have hmem := (sat_wand.1 (hall ⟨v, hv'⟩)).2 _ hvc₂K (sat_ownP.2 ⟨valid_mul_r hvc₂K, hk,
+    le_refl (⟨((κ v : PSpace Ω) : PSp Ω), hk⟩ : BoundedFootprintSpace Bool)⟩)
+  exact sat_mono hmem hc₂Ky hvy
 
 /-- What owning a resource that satisfies `valuePost X K` provides: `condValue_elim` at the
 law the resource conditions on. -/
@@ -174,6 +182,7 @@ lemma valuePost_elim {β : Type} {X : RV β} {K : β → FProp} {b : BoundedFoot
       (⟨(mm : PSp Ω), hbf⟩ : BoundedFootprintSpace Bool) * R ≤ b ∧
       ∀ v ∈ ν.support, ∀ hk : HasBoundedFootprint ((κ v : PSpace Ω) : PSp Ω),
         own (R * ⟨((κ v : PSpace Ω) : PSp Ω), hk⟩) ⊢ iprop(⌈fun ρ ↦ X ρ = v⌉ ∗ K v) := by
+  rw [valuePost_def] at h
   obtain ⟨ν, h'⟩ := own_exists_elim hv h
   exact ⟨ν, condValue_elim hv h'⟩
 
@@ -182,6 +191,10 @@ convex* assertions).  `WP_BIND` needs it to collapse the conditioning `WP_BIND_C
 `not_convex_constQ` shows `AEProper` does not imply it. -/
 def Convex (P : FProp) : Prop :=
   ∀ {γ : Type} (ν : PMF γ), (𝒞⟨ν⟩ _v; P) ⊢ P
+
+lemma convex_def (P : FProp) :
+    Iff (Convex P) (∀ {γ : Type} (ν : PMF γ), (𝒞⟨ν⟩ _v; P) ⊢ P) := by
+  rfl
 
 end
 

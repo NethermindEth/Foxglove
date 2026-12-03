@@ -2,21 +2,23 @@ name = "foxglove"
 version = "0.1.0"
 defaultTargets = ["Foxglove"]
 
+# Lake resolves dependencies in reverse declaration order: listing Mathlib last keeps the direct
+# Mathlib requirement authoritative over the pins cslib and iris-lean inherit.
 [[require]]
-name = "mathlib"
-scope = "leanprover-community"
-rev = "v4.34.0"
+name = "cslib"
+git = "https://github.com/leanprover/cslib"
+rev = "v4.36.0"
 
 [[require]]
 name = "iris-lean"
 git.url = "https://github.com/leanprover-community/iris-lean.git"
 git.subDir = "Iris"
-rev = "v4.34.0"
+rev = "v4.36.0"
 
 [[require]]
-name = "VCVio"
-git = "https://github.com/Verified-zkEVM/VCV-io"
-rev = "v4.34.0"
+name = "mathlib"
+scope = "leanprover-community"
+rev = "v4.36.0"
 
 [[lean_lib]]
 name = "Foxglove"
