@@ -10,8 +10,7 @@ import Foxglove.Example
 import Foxglove.Interp.Bernoulli.Basic
 import Foxglove.Interp.Bernoulli.Example
 import Foxglove.Interp.Bernoulli.Helper
-import Foxglove.Interp.OracleComp.Basic
-import Foxglove.Interp.OracleComp.ROM
+import Foxglove.Interp.Bernoulli.Sampling
 import Foxglove.RuleProofs
 import Foxglove.Rules
 import Foxglove.Rules.Conditioning

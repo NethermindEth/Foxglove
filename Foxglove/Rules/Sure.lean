@@ -123,7 +123,7 @@ theorem liftPred_mono {a b : Ω → Prop} (h : ∀ ρ, a ρ → b ρ) : ⌈a⌉ 
   obtain ⟨q, ⟨P, hq⟩, hqm⟩ := hm
   obtain ⟨d₁, d₂, hle, hown, hpure⟩ := (Quotient.exact hq).2 m hv hqm
   exact ⟨_, ⟨P, rfl⟩, d₁, d₂, hle, hown,
-    MeasureTheory.measure_mono_null (fun ρ hρ hab ↦ hρ (h ρ hab)) hpure⟩
+    MeasureTheory.measure_mono_null (by intro ρ hρ hab; exact hρ (h ρ hab)) hpure⟩
 
 /-- Sure equalities substitute: this is the measure-theoretic content of `AEProper`, and
 what lets a fibre's report of the result stand in for the global one. -/

@@ -732,7 +732,7 @@ theorem C_PROJ_OF_CONVEX {μ : PMF (α × β)} {K : α → FProp}
   classical
   -- the marginal at `a` sums the joint law over the second component
   have hmarg : ∀ a, (μ ∘ π₁⁻¹) a = ∑' b, μ (a, b) := fun a ↦ by
-    rw [PMF.map_apply, ENNReal.tsum_prod', tsum_eq_single a]
+    rw [PMF.map_apply, tsum_prod', tsum_eq_single a]
     · simp
     · intro a' ha'
       simp [Ne.symm ha']
@@ -743,7 +743,7 @@ theorem C_PROJ_OF_CONVEX {μ : PMF (α × β)} {K : α → FProp}
   have hex : ∀ a, (μ ∘ π₁⁻¹) a ≠ 0 → ∃ p ∈ {p : α × β | p.1 = a}, p ∈ μ.support := by
     intro a ha
     rw [hmarg] at ha
-    obtain ⟨b, hb⟩ := not_forall.1 fun h ↦ ha (ENNReal.tsum_eq_zero.2 h)
+    obtain ⟨b, hb⟩ := not_forall.1 fun h ↦ ha (tsum_eq_zero_iff.2 h)
     exact ⟨(a, b), rfl, (PMF.mem_support_iff _ _).2 hb⟩
   let cond : α → PMF (α × β) := fun a ↦
     if h : (μ ∘ π₁⁻¹) a = 0 then (μ.map Prod.snd).map fun b ↦ (a, b)
@@ -764,7 +764,7 @@ theorem C_PROJ_OF_CONVEX {μ : PMF (α × β)} {K : α → FProp}
       · have hab : μ (a, b) = 0 := by
           refine nonpos_iff_eq_zero.1 ?_
           rw [← h, hmarg]
-          exact ENNReal.le_tsum (f := fun b ↦ μ (a, b)) b
+          exact le_tsum (f := fun b ↦ μ (a, b)) b
         rw [h, zero_mul, hab]
       · simp only [cond, dite_eq_right h]
         rw [PMF.filter_apply, hind,

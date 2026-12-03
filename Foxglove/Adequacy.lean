@@ -236,9 +236,7 @@ theorem lawOf_map_eq_of_own_hasDistribution {t : m α} {b : BoundedFootprintSpac
     ae_iff.2 (PSpace.null_of_le hPR (ae_iff.1 hPae))
   have hset : ∀ (ms : MeasurableSpace Ω) (ν : @Measure Ω ms), (∀ᵐ ρ ∂ν, E ρ = hae'.mk E ρ) →
       ν (E ⁻¹' {c}) = ν (hae'.mk E ⁻¹' {c}) := fun _ ν hν ↦
-    measure_congr (hν.mono fun ρ hρ ↦ by
-      change (E ρ ∈ ({c} : Set β)) = (hae'.mk E ρ ∈ ({c} : Set β))
-      rw [hρ])
+    measure_congr (hν.mono fun ρ hρ ↦ by rw [Set.mem_preimage, Set.mem_preimage, hρ])
   have hmk : MeasurableSet[P.ms] (hae'.mk E ⁻¹' {c}) :=
     hae'.measurable_mk (MeasurableSpace.measurableSet_top)
   calc lawOf (f <$> BernoulliInterpretable.interp t) c
