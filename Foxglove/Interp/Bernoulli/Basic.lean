@@ -30,10 +30,6 @@ abbrev BernoulliM := PFunctor.FreeM BernoulliPFunctor
 class BernoulliInterpretable (m : Type → Type) where
   interp {α : Type} : m α → BernoulliM α
 
-class BernoulliInterpretableState (m : Type → Type) where
-  st : Type
-  interp {α : Type} : m α → StateT st BernoulliM α
-
 /-- `BernoulliM` is its own interpretation. -/
 instance : BernoulliInterpretable BernoulliM where
   interp := id
@@ -54,38 +50,10 @@ class LawfulBernoulliInterpretable (m : Type → Type) [Monad m] extends
     BernoulliInterpretable.interp (t >>= f)
       = BernoulliInterpretable.interp t >>= fun a ↦ BernoulliInterpretable.interp (f a)
 
-class LawfulBernoulliInterpretableState (m : Type → Type) [Monad m] extends
-    BernoulliInterpretableState m where
-  interp_pure {α : Type} (a : α) :
-    BernoulliInterpretableState.interp (pure a : m α) = StateT.lift (PFunctor.FreeM.pure a)
-  interp_bind {α β : Type} (t : m α) (f : α → m β) :
-    BernoulliInterpretableState.interp (t >>= f)
-      = BernoulliInterpretableState.interp t >>= fun a ↦ BernoulliInterpretableState.interp (f a)
-
 /-- `BernoulliM` interprets itself, and does so lawfully. -/
 instance : LawfulBernoulliInterpretable BernoulliM where
   interp_pure _ := rfl
   interp_bind _ _ := rfl
-
-instance {m : Type → Type} [BernoulliInterpretable m] : BernoulliInterpretableState m where
-  st := Unit
-  interp prog := StateT.lift (BernoulliInterpretable.interp prog)
-
-instance {m : Type → Type} [Monad m] [LawfulBernoulliInterpretable m] :
-    LawfulBernoulliInterpretableState m where
-  interp_pure a := by
-    show StateT.lift (BernoulliInterpretable.interp (pure a : m _)) = _
-    rw [LawfulBernoulliInterpretable.interp_pure]
-  interp_bind t f := by
-    show StateT.lift (BernoulliInterpretable.interp (t >>= f))
-      = StateT.lift (BernoulliInterpretable.interp t) >>=
-          fun a ↦ StateT.lift (BernoulliInterpretable.interp (f a))
-    rw [LawfulBernoulliInterpretable.interp_bind]
-    ext s
-    simp [StateT.run_lift, StateT.run_bind]
-
-instance {m : Type → Type} [BernoulliInterpretable m] :
-    Inhabited (BernoulliInterpretableState.st m) := inferInstanceAs (Inhabited Unit)
 
 /-- Run a computation on the first component of a product state. -/
 def liftFst {σ₁ σ₂ α : Type} (t : StateT σ₁ BernoulliM α) : StateT (σ₁ × σ₂) BernoulliM α :=
