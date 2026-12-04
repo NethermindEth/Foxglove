@@ -255,7 +255,7 @@ end Core
 
 /-! ### Adequacy, by postcondition -/
 
-section Stateless
+section
 
 variable {α β : Type} [Inhabited α] {m : Type → Type} [BernoulliInterpretable m]
 
@@ -309,43 +309,7 @@ theorem ADEQUACY_SURE {t : m α} {P : α → Prop}
   obtain ⟨b, hb, hv, hQ⟩ := wp_adequate h
   exact lawOf_eq_zero_of_own_sure hb hv hQ
 
-end Stateless
-
-/-! ### Adequacy for stateful programs
-
-`wpSt s t Q` is `wp` of the interpretation of `t` from state `s`, a `BernoulliM` program
-(`Proofs.wpSt_eq_wp`), so each stateful theorem is the stateless one for that program. -/
-
-section Stateful
-
-variable {α β : Type} [Inhabited α] {m : Type → Type}
-  [inst : BernoulliInterpretableState m] [Inhabited inst.st] {s : inst.st}
-
-theorem ADEQUACY_ST_EXISTS_MAP {t : m α} (f : α × inst.st → β) {φ : PMF β → Prop}
-    (h : ⊢ wpSt s t ⦃X, ∃ μ : PMF β, ⌜φ μ⌝ ∗ (f ∘ X) ~ μ⦄) :
-    ∃ μ : PMF β, φ μ ∧
-      ∀ c, lawOf (f <$> BernoulliInterpretableState.interp t s) c = μ c :=
-  ADEQUACY_EXISTS_MAP (m := BernoulliM) f (by rw [Proofs.wpSt_eq_wp] at h; exact h)
-
-theorem ADEQUACY_ST_LAW {t : m α} {μ : PMF (α × inst.st)} (h : ⊢ wpSt s t ⦃X, X ~ μ⦄) :
-    ∀ v, lawOf (BernoulliInterpretableState.interp t s) v = μ v :=
-  ADEQUACY_LAW (m := BernoulliM) (by rw [Proofs.wpSt_eq_wp] at h; exact h)
-
-theorem ADEQUACY_ST_PROB {t : m α} {S : Set (α × inst.st)} {ε : ℝ≥0∞}
-    (h : ⊢ wpSt s t ⦃X, ∃ μ : PMF (α × inst.st), ⌜μ.toOuterMeasure S ≤ ε⌝ ∗ X ~ μ⦄) :
-    ∑' v, S.indicator (lawOf (BernoulliInterpretableState.interp t s)) v ≤ ε :=
-  ADEQUACY_PROB (m := BernoulliM) (by rw [Proofs.wpSt_eq_wp] at h; exact h)
-
-/-- **Adequacy for a bound on a won bit.**  The shape of a security game's triple: the bit the
-game reports has some law putting mass at most `ε` on `true`.  The actual run then reports
-`true` with probability at most `ε`. -/
-theorem ADEQUACY_ST_WIN {t : m Bool} {ε : ℝ≥0∞}
-    (h : ⊢ wpSt s t ⦃X, ∃ μ : PMF Bool, ⌜μ (true : Bool) ≤ ε⌝ ∗ (Prod.fst ∘ X) ~ μ⦄) :
-    lawOf (Prod.fst <$> BernoulliInterpretableState.interp t s) true ≤ ε := by
-  obtain ⟨μ, hμ, hlaw⟩ := ADEQUACY_ST_EXISTS_MAP Prod.fst h
-  rwa [hlaw]
-
-end Stateful
+end
 
 end
 

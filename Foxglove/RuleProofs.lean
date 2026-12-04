@@ -1148,13 +1148,6 @@ theorem WP_BIND_DIST {α β : Type} [Inhabited α] [Inhabited β] [Countable β]
 `wpSt s t Q` is `wp` of the Bernoulli program `interp t s`, so each rule is the `wp` rule at
 `BernoulliM`, after unfolding `StateT`'s `pure` and `>>=`. -/
 
-theorem wpSt_eq_wp {α : Type} [Inhabited α] {m : Type → Type}
-    [inst : Interp.BernoulliInterpretableState m] [Inhabited inst.st]
-    (s : inst.st) (t : m α) (Q : RV (α × inst.st) → FProp) :
-    wpSt s t Q = wp (BernoulliInterpretableState.interp t s) Q := by
-  rw [wpSt_def, wp_def]
-  simp only [run_def, interp_bernoulliM]
-
 lemma interp_pure_apply {α : Type} {m : Type → Type} [Monad m]
     [inst : Interp.LawfulBernoulliInterpretableState m] (x : α) (s : inst.st) :
     BernoulliInterpretableState.interp (pure x : m α) s = pure (x, s) := by
@@ -1166,98 +1159,6 @@ lemma interp_bind_apply {α β : Type} {m : Type → Type} [Monad m]
       = BernoulliInterpretableState.interp C s >>=
           fun p ↦ BernoulliInterpretableState.interp (F p.1) p.2 := by
   rw [LawfulBernoulliInterpretableState.interp_bind]; rfl
-
-theorem WP_ST_CONS {α : Type} [Inhabited α] {m : Type → Type} [Monad m]
-    [inst : Interp.LawfulBernoulliInterpretableState m] [Inhabited inst.st]
-    {s : inst.st} {t : m α} {Q Q' : RV (α × inst.st) → FProp} (h : ∀ v, Q v ⊢ Q' v) :
-    iprop(wpSt s t Q) ⊢ wpSt s t Q' := by
-  rw [wpSt_eq_wp, wpSt_eq_wp]
-  exact WP_CONS (m := BernoulliM) h
-
-theorem WP_ST_FRAME {α : Type} [Inhabited α] {m : Type → Type} [Monad m]
-    [inst : Interp.LawfulBernoulliInterpretableState m] [Inhabited inst.st]
-    {P : FProp} {s : inst.st} {t : m α} {Q : RV (α × inst.st) → FProp} :
-    iprop(P ∗ wpSt s t Q) ⊢ wpSt s t ⦃v, P ∗ (Q v)⦄ := by
-  rw [wpSt_eq_wp, wpSt_eq_wp]
-  exact WP_FRAME (m := BernoulliM)
-
-theorem C_WP_ST_SWAP {α β : Type} [Inhabited α] {m : Type → Type} [Monad m]
-    [inst : Interp.LawfulBernoulliInterpretableState m] [Inhabited inst.st]
-    {s : inst.st} {C : m α} {μ : PMF β} {Q : β → RV (α × inst.st) → FProp}
-    (hQ : ∀ v, AEProper (Q v)) :
-    iprop(𝒞⟨μ⟩ v; wpSt s C (Q v)) ⊢ wpSt s C ⦃x, 𝒞⟨μ⟩ v; Q v x⦄ := by
-  simp only [wpSt_eq_wp]
-  exact C_WP_SWAP (m := BernoulliM) hQ
-
-theorem WP_ST_PURE {α : Type} [Inhabited α] {m : Type → Type} [Monad m]
-    [inst : Interp.LawfulBernoulliInterpretableState m] [Inhabited inst.st]
-    {s : inst.st} {Q : RV (α × inst.st) → FProp} {x : α} :
-    Q (fun _ ↦ (x, s)) ⊢ wpSt s (pure x : m α) Q := by
-  rw [wpSt_eq_wp, interp_pure_apply]
-  exact WP_PURE (m := BernoulliM)
-
-theorem WP_ST_BIND_COND {α β : Type} [Inhabited α] [Inhabited β] {m : Type → Type} [Monad m]
-    [inst : Interp.LawfulBernoulliInterpretableState m] [Inhabited inst.st]
-    {s : inst.st} {C : m α} {F : α → m β} {ν : PMF (α × inst.st)}
-    {Q : α × inst.st → RV (β × inst.st) → FProp} (hQ : ∀ v, AEProper (Q v)) :
-    wpSt s C ⦃X, 𝒞⟨ν⟩ v; (⌈X = v⌉ ∗ wpSt v.2 (F v.1) (Q v))⦄
-      ⊢ wpSt s (C >>= F) ⦃Y, 𝒞⟨ν⟩ v; Q v Y⦄ := by
-  simp only [wpSt_eq_wp, interp_bind_apply]
-  exact WP_BIND_COND (m := BernoulliM) hQ
-
-theorem WP_ST_BIND {α β : Type} [Inhabited α] [Inhabited β] {m : Type → Type} [Monad m]
-    [inst : Interp.LawfulBernoulliInterpretableState m] [Inhabited inst.st]
-    {s : inst.st} {C : m α} {F : α → m β} {Q : RV (β × inst.st) → FProp}
-    (hQ : AEProper Q) (hC : ∀ X, Convex (Q X)) :
-    wpSt s C ⦃X, valuePost X (fun v ↦ wpSt v.2 (F v.1) Q)⦄ ⊢ wpSt s (C >>= F) Q := by
-  simp only [wpSt_eq_wp, interp_bind_apply]
-  exact WP_BIND (m := BernoulliM) hQ hC
-
-/-- `wp-samp` for a coin, in the stateless embedding (`st := Unit`). -/
-theorem WP_ST_FLIP {p : I} :
-    ⊢ wpSt () (Interp.flip p) ⦃X, (Prod.fst ∘ X) ~ bernoulliWeights p⦄ := by
-  rw [wpSt_eq_wp]
-  refine entails_trans (WP_BIND_DIST (Interp.flip p) (fun a ↦ pure (a, ()))
-    (bernoulliWeights p) (fun a ↦ PMF.pure (a, ())) (lawOf_flip p) (fun a b ↦ ?_))
-    (WP_CONS fun X ↦ ?_)
-  · show lawOf (PFunctor.FreeM.pure (a, ()) : BernoulliM (Bool × Unit)) b = _
-    rw [lawOf_pure, PMF.pure_apply]
-  · have h : PMF.map Prod.fst ((bernoulliWeights p).bind fun a ↦ PMF.pure (a, ()))
-        = bernoulliWeights p := by
-      rw [PMF.map_bind]
-      simp only [PMF.pure_map]
-      exact PMF.bind_pure _
-    have hX := DIST_FUN (E := X) (f := Prod.fst)
-      (μ := (bernoulliWeights p).bind fun a ↦ PMF.pure (a, ()))
-    rwa [h] at hX
-
-/-- A stateless program, in the stateless embedding (`st := Unit`): `interp t ()` runs `t` and
-pairs its result with `()`, which lands in the same space and only relabels the result. -/
-theorem WP_ST_OF_WP {α : Type} [Inhabited α] {m : Type → Type} [BernoulliInterpretable m]
-    {t : m α} {Q : RV (α × Unit) → FProp} :
-    wp t ⦃X, Q fun ω ↦ (X ω, ())⦄ ⊢ wpSt () t Q := by
-  refine entails_iff.2 fun a ha ↦ ?_
-  obtain ⟨hva, ha⟩ := sat_wp.1 ha
-  refine sat_wpSt.2 ⟨hva, fun μ₀ c hvalid hle ↦ ?_⟩
-  obtain ⟨b, hb₁, hb₂, hb₃, hb₄⟩ := ha μ₀ c hvalid hle
-  have hrunt : run t μ₀ = run (BernoulliInterpretable.interp t) μ₀ := by
-    rw [run_def, run_def, interp_bernoulliM]
-  have hsp : ((run (BernoulliInterpretable.interp t >>= fun x ↦ pure (x, ())) μ₀).1.toSpace
-      : BoundedFootprintSpace Bool) = (run (BernoulliInterpretable.interp t) μ₀).1.toSpace :=
-    Subtype.ext (by
-      rw [BoundedFootprintPsp.toSpace_val, BoundedFootprintPsp.toSpace_val]
-      exact run_bind_pure_psp μ₀ hvalid _ _)
-  have hbig : Interp.bigStep (α := α × Unit) μ₀ (fun _ ↦ BernoulliInterpretableState.interp t ())
-      = run (BernoulliInterpretable.interp t >>= fun x ↦ pure (x, ())) μ₀ := by
-    rw [run_def, interp_bernoulliM]
-    rfl
-  refine ⟨b, ?_, hb₂, ?_, ?_⟩
-  · rw [hbig, hsp, ← hrunt]
-    exact hb₁
-  · exact le_trans hb₃ (sup_le_sup_left (freshMs_le_freshMs_bind μ₀ _ _) _)
-  · show own b ⊢ Q (result (run (BernoulliInterpretable.interp t >>= fun x ↦ pure (x, ())) μ₀))
-    rw [result_run_bind_pure μ₀ hvalid, ← hrunt]
-    exact hb₄
 
 end WeakestPrecondition
 

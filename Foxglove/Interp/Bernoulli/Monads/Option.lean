@@ -8,8 +8,7 @@ namespace Foxglove
 
 namespace Interp
 
-variable {m : Type → Type} {α : Type}
-         {σ : Type} {s : σ}
+variable {m : Type → Type} {α : Type} {a : α}
 
 section
 
@@ -23,13 +22,6 @@ lemma lowerOption_def {m? : OptionT m α} :
   lowerOption m? = BernoulliInterpretable.interp m?.run := by
   rfl
 
-def lowerState (s : σ) (m? : StateT σ m α) : BernoulliM (α × σ) :=
-  BernoulliInterpretable.interp (m?.run s)
-
-lemma lowerState_def {ms? : StateT σ m α} :
-  lowerState s ms? = BernoulliInterpretable.interp (ms?.run s) := by
-  rfl
-
 end
 
 section
@@ -40,7 +32,7 @@ attribute [local simp] LawfulBernoulliInterpretable.interp_pure
 attribute [local grind =] LawfulBernoulliInterpretable.interp_pure
 
 @[simp, grind =]
-lemma lowerOption_pure {a : α} : lowerOption (pure a : OptionT m _) = pure (.some a) := by
+lemma lowerOption_pure : lowerOption (pure a : OptionT m _) = pure (.some a) := by
   simp [lowerOption]
 
 @[simp, grind =]
