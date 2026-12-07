@@ -4356,6 +4356,21 @@ lemma run_bind_pure_psp (b : BoundedFootprintPsp) (h : ✓b.psp) (m : BernoulliM
   dsimp only at hms i1 i2 ⊢
   exact pSpace_cast_eq hms μW _ _
 
+omit [Inhabited α] [Inhabited β] in
+/-- Continuing with a `pure` reads no bits, so it adds no randomness. -/
+lemma freshMs_bind_pure (b : BoundedFootprintPsp) (m : BernoulliM α) (g : α → β) :
+    freshMs b (m >>= fun a ↦ pure (g a)) = freshMs b m := by
+  unfold freshMs
+  split_ifs with h
+  · congr 1
+    funext ρ
+    simp only [prunedPath, footprintPath, runPath_bind]
+    split_ifs
+    · rfl
+    · rw [show ∀ (a : β) (ρ : Ω), runPath (pure a : BernoulliM β) ρ = [] from fun _ _ ↦ rfl,
+        List.append_nil]
+  · rfl
+
 /-- The atoms a run leaves dead are read off the pruned path of the run: the dead atoms
 before it, and the paths the program reads with no probability. -/
 lemma deadAtoms_run_measurableSet (b : BoundedFootprintPsp) (h : ✓b.psp) (m : BernoulliM α) :

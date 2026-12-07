@@ -995,6 +995,46 @@ theorem WP_PURE {α : Type} {m : Type → Type} [Monad m] [Interp.LawfulBernoull
   · rw [result_run_pure (m := m) x μ₀ hvalid]
     exact own_entails_of_sat ha
 
+/-- Mapping a function over a program maps it over the value the program reports: `f <$> C`
+runs as `C` does -- same space, same fresh randomness -- and reports `f` of its result.  The
+equational form of `WP_FMAP`, for rewriting. -/
+@[simp]
+lemma wp_map {α β : Type} {m : Type → Type} [Monad m] [LawfulMonad m]
+    [Interp.LawfulBernoulliInterpretable m] [Inhabited α] [Inhabited β]
+    (C : m α) (f : α → β) (Q : RV β → FProp) :
+    wp (f <$> C) Q = wp C ⦃X, Q (f ∘ X)⦄ := by
+  have hi : BernoulliInterpretable.interp (f <$> C)
+      = BernoulliInterpretable.interp C >>= fun a ↦ pure (f a) := by
+    rw [map_eq_pure_bind, LawfulBernoulliInterpretable.interp_bind]
+    simp only [LawfulBernoulliInterpretable.interp_pure]
+    rfl
+  have hrun (μ₀ : BoundedFootprintPsp) : run (f <$> C) μ₀
+      = run (BernoulliInterpretable.interp C >>= fun a ↦ pure (f a)) μ₀ := by
+    rw [run_def, run_def, hi, interp_bernoulliM]
+  have hrun' (μ₀ : BoundedFootprintPsp) :
+      run (BernoulliInterpretable.interp C) μ₀ = run C μ₀ := by
+    rw [run_def, run_def, interp_bernoulliM]
+  refine OURAProp.ext fun a ↦ ?_
+  rw [sat_wp, sat_wp]
+  refine and_congr_right fun _ ↦ forall_congr' fun μ₀ ↦ forall_congr' fun c ↦
+    imp_congr_right fun hv ↦ imp_congr_right fun _ ↦ exists_congr fun b ↦ ?_
+  have hsp : ((run (f <$> C) μ₀).1.toSpace : BoundedFootprintSpace Bool)
+      = (run C μ₀).1.toSpace :=
+    Subtype.ext (by
+      rw [BoundedFootprintPsp.toSpace_val, BoundedFootprintPsp.toSpace_val,
+        hrun, run_bind_pure_psp μ₀ hv, hrun'])
+  have hres : result (run (f <$> C) μ₀) = f ∘ result (run C μ₀) := by
+    rw [hrun, result_run_bind_pure μ₀ hv, hrun']
+  rw [hsp, hres, hi, freshMs_bind_pure]
+
+/-- `wp-fmap`: derived, not in either paper. -/
+theorem WP_FMAP {α β : Type} {m : Type → Type} [Monad m] [LawfulMonad m]
+    [Interp.LawfulBernoulliInterpretable m] [Inhabited α] [Inhabited β]
+    {C : m α} {f : α → β} {Q : RV β → FProp} :
+    wp (f <$> C) Q ⊣⊢ wp C ⦃X, Q (f ∘ X)⦄ := by
+  rw [wp_map]
+  exact .rfl
+
 /-- `wp-cons` (Bluebell, Fig. 10). -/
 theorem WP_CONS {α : Type} [Inhabited α] {m : Type → Type} [Monad m]
     [Interp.LawfulBernoulliInterpretable m]

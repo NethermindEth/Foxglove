@@ -10,7 +10,7 @@ namespace Interp
 
 variable {m : Type → Type}
          {α : Type} {a : α}
-         {σ : Type} {s : σ}
+         {σ : Type} [Inhabited σ] {s : σ}
 
 section
 
@@ -148,8 +148,8 @@ end ButProbablyLikeThis
 theorem nowwhat {n k : ℕ} {mσ : StateT ℕ BernoulliM Unit} {P : FProp}
   (h : ⊢ wp (lowerState n mσ) ⦃Q, P⦄) : ⊢ wp (lowerState (n, k) (onFst mσ)) ⦃Q, P⦄ := by
   simp
-  -- which rule here?
-  sorry
+  convert h
+  simp
 
 end Kawmpawzishun
 

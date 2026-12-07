@@ -280,6 +280,10 @@ theorem WP_BIND (hQ : AEProper Q) (hC : ∀ X : RV β, Convex (Q X)) :
   wp C ⦃X, valuePost X (fun v ↦ wp (F v) Q)⦄ ⊢ wp (C >>= F) Q :=
   Proofs.WP_BIND hQ hC
 
+variable [LawfulMonad m] {C : m α} {f : α → β} {Q : RV β → FProp} in
+theorem WP_FMAP : wp (f <$> C) Q ⊣⊢ wp C ⦃X, Q (f ∘ X)⦄ :=
+  Proofs.WP_FMAP
+
 end WeakestPreconditionModality
 
 end
