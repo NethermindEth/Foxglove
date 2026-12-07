@@ -75,6 +75,10 @@ def acceptHeads : OptionT BernoulliM Unit := do
   if b then pure () else failure
 
 open ProbSpace Iris BI in
+/--
+An example of simp normal form on these. Ensure for your own stack that this eliminates
+everything but `BernoulliM`.
+-/
 theorem wp_acceptHeads :
   ⊢ wp
       (lowerOption acceptHeads)
