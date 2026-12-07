@@ -1143,23 +1143,6 @@ theorem WP_BIND_DIST {α β : Type} [Inhabited α] [Inhabited β] [Countable β]
   rw [lawOf_bind, PMF.bind_apply]
   exact tsum_congr fun a ↦ by rw [hν a, hκ a b]
 
-/-! ### Stateful weakest precondition
-
-`wpSt s t Q` is `wp` of the Bernoulli program `interp t s`, so each rule is the `wp` rule at
-`BernoulliM`, after unfolding `StateT`'s `pure` and `>>=`. -/
-
-lemma interp_pure_apply {α : Type} {m : Type → Type} [Monad m]
-    [inst : Interp.LawfulBernoulliInterpretableState m] (x : α) (s : inst.st) :
-    BernoulliInterpretableState.interp (pure x : m α) s = pure (x, s) := by
-  rw [LawfulBernoulliInterpretableState.interp_pure]; rfl
-
-lemma interp_bind_apply {α β : Type} {m : Type → Type} [Monad m]
-    [inst : Interp.LawfulBernoulliInterpretableState m] (C : m α) (F : α → m β) (s : inst.st) :
-    BernoulliInterpretableState.interp (C >>= F) s
-      = BernoulliInterpretableState.interp C s >>=
-          fun p ↦ BernoulliInterpretableState.interp (F p.1) p.2 := by
-  rw [LawfulBernoulliInterpretableState.interp_bind]; rfl
-
 end WeakestPrecondition
 
 end

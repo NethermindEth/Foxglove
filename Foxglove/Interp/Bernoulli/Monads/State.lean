@@ -84,6 +84,69 @@ end
 
 end Example
 
+section Kawmpawzishun
+
+variable {σ₁ σ₂ : Type}
+         {s₁ : σ₁} {s₂ : σ₂}
+
+/--
+Yes I am aware that `bind pure` is `map`.
+-/
+def onFst (mσ : StateT σ₁ BernoulliM α) : StateT (σ₁ × σ₂) BernoulliM α :=
+  fun (s₁, s₂) ↦
+    mσ.run s₁ >>= fun (x, s'₁) ↦ pure (x, s'₁, s₂)
+
+/--
+Yes I am aware that `bind pure` is `map`.
+-/
+def onSnd (mσ : StateT σ₂ BernoulliM α) : StateT (σ₁ × σ₂) BernoulliM α :=
+  fun (s₁, s₂) ↦
+    mσ.run s₂ >>= fun (x, s'₂) ↦ pure (x, s₁, s'₂)
+
+namespace MaybeLikeThis
+
+/--
+Yes I am aware that `bind pure` is `map`.
+-/
+lemma lowerState_onFst {mσ : StateT σ₁ _ α} :
+  lowerState (s₁, s₂) (onFst mσ) =
+  mσ.run s₁ >>= fun (x, s₁') ↦ pure (x, s₁', s₂) := by
+  rfl
+
+/--
+Yes I am aware that `bind pure` is `map`.
+-/
+lemma lowerState_onSnd {mσ : StateT σ₂ _ α} :
+  lowerState (s₁, s₂) (onSnd mσ) =
+  mσ.run s₂ >>= fun (x, s₂') ↦ pure (x, s₁, s₂') := by
+  rfl
+
+end MaybeLikeThis
+
+namespace ButProbablyLikeThis
+
+/--
+Yes I am aware that `bind pure` is `map`.
+-/
+@[simp]
+lemma lowerState_onFst {s : σ₁ × σ₂} {mσ : StateT σ₁ _ α} :
+  lowerState s (onFst mσ) =
+  lowerState s.1 mσ >>= fun (x, s₁') ↦ pure (x, s₁', s.2) := by
+  rfl
+
+/--
+Yes I am aware that `bind pure` is `map`.
+-/
+@[simp]
+lemma lowerState_onSnd {s : σ₁ × σ₂} {mσ : StateT σ₂ _ α} :
+  lowerState s (onSnd mσ) =
+  lowerState s.2 mσ >>= fun (x, s₂') ↦ pure (x, s.1, s₂') := by
+  rfl
+
+end ButProbablyLikeThis
+
+end Kawmpawzishun
+
 end Interp
 
 end Foxglove
