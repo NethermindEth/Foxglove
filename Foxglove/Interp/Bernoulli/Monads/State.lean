@@ -145,6 +145,12 @@ lemma lowerState_onSnd {s : σ₁ × σ₂} {mσ : StateT σ₂ _ α} :
 
 end ButProbablyLikeThis
 
+theorem nowwhat {n k : ℕ} {mσ : StateT ℕ BernoulliM Unit} {P : FProp}
+  (h : ⊢ wp (lowerState n mσ) ⦃Q, P⦄) : ⊢ wp (lowerState (n, k) (onFst mσ)) ⦃Q, P⦄ := by
+  simp
+  -- which rule here?
+  sorry
+
 end Kawmpawzishun
 
 end Interp
