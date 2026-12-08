@@ -1,7 +1,7 @@
 module
 
 public import Foxglove.Interp.Bernoulli.Basic
-public import Foxglove.Rules
+public import Foxglove.Rules.WP.Post
 
 public section
 namespace Foxglove
@@ -59,12 +59,51 @@ lemma lowerOption_monadLift {x : m α} :
   lowerOption_lift
 
 @[simp]
+lemma lowerOption_orElse {x y : OptionT m α} :
+    lowerOption (x <|> y) =
+    lowerOption x >>= fun o ↦ o.elim (lowerOption y) (fun a ↦ pure (.some a)) := by
+  rw [lowerOption, OptionT.run_orElse, Option.elimM, LawfulBernoulliInterpretable.interp_bind]
+  congr 1
+  funext o
+  cases o <;> [rfl; simp]
+
+@[simp]
 lemma lowerOption_ite {b : Bool} {c d : OptionT BernoulliM α} :
   lowerOption (if b then c else d) = if b then lowerOption c else lowerOption d := by
   unfold lowerOption
   rfl
 
 end
+
+section WpRules
+
+variable [Monad m] [LawfulBernoulliInterpretable m] [Inhabited α]
+
+open Iris BI
+
+variable {Q : RV (Option α) → FProp} in
+theorem WP_FAILURE : Q (fun _ ↦ none) ⊢ wp (lowerOption (failure : OptionT m α)) Q := by
+  rw [lowerOption_failure]
+  exact WP_PURE
+
+variable {C : m α} {Q : RV (Option α) → FProp} in
+theorem WP_OPTION_LIFT :
+    wp (lowerOption (monadLift C : OptionT m α)) Q ⊣⊢ wp C ⦃X, Q (some ∘ X)⦄ := by
+  rw [lowerOption_monadLift, Proofs.wp_map, Proofs.wp_interp]
+  exact .rfl
+
+variable {x y : OptionT m α} {Q : RV (Option α) → FProp} in
+theorem WP_ORELSE (hQ : AEProper Q) (hC : ∀ X : RV (Option α), Convex (Q X)) :
+    wp (lowerOption x)
+      ⦃X, valuePost X (fun o ↦ o.elim (wp (lowerOption y) Q) (fun a ↦ Q (fun _ ↦ some a)))⦄
+    ⊢ wp (lowerOption (x <|> y)) Q := by
+  rw [lowerOption_orElse]
+  refine entails_trans (WP_CONS fun X ↦ valuePost_mono fun o ↦ ?_) (WP_BIND hQ hC)
+  cases o
+  · exact .rfl
+  · exact WP_PURE
+
+end WpRules
 
 namespace Example
 

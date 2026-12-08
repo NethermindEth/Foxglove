@@ -56,12 +56,62 @@ lemma lowerState_monadLift {x : m α} :
 lemma lowerState_set {s' : σ} : lowerState s (set s' : StateT _ m PUnit) = pure ((), s') := by
   simp [lowerState]
 
+@[simp, grind =]
+lemma lowerState_get : lowerState s (get : StateT _ m σ) = pure (s, s) := by
+  simp [lowerState]
+
+@[simp, grind =]
+lemma lowerState_modify {g : σ → σ} :
+    lowerState s (modify g : StateT _ m PUnit) = pure ((), g s) := by
+  simp [lowerState]
+
+@[simp, grind =]
+lemma lowerState_modifyGet {g : σ → α × σ} :
+    lowerState s (modifyGet g : StateT _ m α) = pure (g s) := by
+  simp [lowerState]
+
 @[simp]
 lemma lowerState_ite {b : Bool} {c d : StateT σ BernoulliM α} :
   lowerState s (if b then c else d) = if b then lowerState s c else lowerState s d := by
   grind [=lowerState]
 
 end
+
+section WpRules
+
+variable [Monad m] [LawfulBernoulliInterpretable m]
+
+open Iris BI
+
+variable {Q : RV (σ × σ) → FProp} in
+theorem WP_GET : Q (fun _ ↦ (s, s)) ⊢ wp (lowerState s (get : StateT _ m σ)) Q := by
+  rw [lowerState_get]
+  exact WP_PURE
+
+variable {s' : σ} {Q : RV (PUnit × σ) → FProp} in
+theorem WP_SET : Q (fun _ ↦ ((), s')) ⊢ wp (lowerState s (set s' : StateT _ m PUnit)) Q := by
+  rw [lowerState_set]
+  exact WP_PURE
+
+variable {g : σ → σ} {Q : RV (PUnit × σ) → FProp} in
+theorem WP_MODIFY :
+    Q (fun _ ↦ ((), g s)) ⊢ wp (lowerState s (modify g : StateT _ m PUnit)) Q := by
+  rw [lowerState_modify]
+  exact WP_PURE
+
+variable [Inhabited α] {g : σ → α × σ} {Q : RV (α × σ) → FProp} in
+theorem WP_MODIFY_GET :
+    Q (fun _ ↦ g s) ⊢ wp (lowerState s (modifyGet g : StateT _ m α)) Q := by
+  rw [lowerState_modifyGet]
+  exact WP_PURE
+
+variable [Inhabited α] {C : m α} {Q : RV (α × σ) → FProp} in
+theorem WP_STATE_LIFT :
+    wp (lowerState s (monadLift C : StateT σ m α)) Q ⊣⊢ wp C ⦃X, Q (fun ω ↦ (X ω, s))⦄ := by
+  rw [lowerState_monadLift, Proofs.wp_map, Proofs.wp_interp]
+  exact .rfl
+
+end WpRules
 
 namespace Example
 

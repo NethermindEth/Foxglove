@@ -1035,6 +1035,21 @@ theorem WP_FMAP {α β : Type} {m : Type → Type} [Monad m] [LawfulMonad m]
   rw [wp_map]
   exact .rfl
 
+theorem WP_MAP_CONST {α β : Type} {m : Type → Type} [Monad m] [LawfulMonad m]
+    [Interp.LawfulBernoulliInterpretable m] [Inhabited α] [Inhabited β]
+    {C : m α} {b : β} {Q : RV β → FProp} :
+    wp (Functor.mapConst b C) Q ⊣⊢ wp C ⦃_, Q (fun _ ↦ b)⦄ := by
+  rw [map_const, Function.comp_apply, wp_map]
+  exact .rfl
+
+/-- Interpreting first changes nothing: `wp` only sees the interpretation. -/
+@[simp]
+lemma wp_interp {α : Type} {m : Type → Type} [Interp.BernoulliInterpretable m] [Inhabited α]
+    (C : m α) (Q : RV α → FProp) :
+    wp (BernoulliInterpretable.interp C : BernoulliM α) Q = wp C Q := by
+  refine OURAProp.ext fun a ↦ ?_
+  simp only [sat_wp, run_def, interp_bernoulliM]
+
 /-- `wp-cons` (Bluebell, Fig. 10). -/
 theorem WP_CONS {α : Type} [Inhabited α] {m : Type → Type} [Monad m]
     [Interp.LawfulBernoulliInterpretable m]
@@ -1182,6 +1197,48 @@ theorem WP_BIND_DIST {α β : Type} [Inhabited α] [Inhabited β] [Countable β]
   refine WP_SAMP (t >>= f) _ (fun b ↦ ?_)
   rw [lawOf_bind, PMF.bind_apply]
   exact tsum_congr fun a ↦ by rw [hν a, hκ a b]
+
+/-- The continuation is the same for every value, so no conditioning is needed: bind over
+`Unit` at the Dirac law. -/
+theorem WP_SEQ_RIGHT {α β : Type} {m : Type → Type} [Monad m] [LawfulMonad m]
+    [Interp.LawfulBernoulliInterpretable m] [Inhabited α] [Inhabited β]
+    {C₁ : m α} {C₂ : m β} {Q : RV β → FProp} (hQ : AEProper Q) :
+    wp C₁ ⦃_, wp C₂ Q⦄ ⊢ wp (C₁ *> C₂) Q := by
+  have e : C₁ *> C₂ = (fun _ ↦ ()) <$> C₁ >>= fun _ ↦ C₂ := by
+    simp [seqRight_eq_bind]
+  rw [e]
+  refine entails_trans ?_ (entails_trans
+    (WP_BIND_COND (C := (fun _ ↦ ()) <$> C₁) (F := fun _ ↦ C₂) (ν := δ ()) (Q := fun _ ↦ Q)
+      fun _ ↦ hQ)
+    (WP_CONS fun Y ↦ (C_UNIT_L (K := fun _ ↦ Q Y)).1))
+  rw [wp_map]
+  refine WP_CONS fun X ↦ entails_trans ?_
+    (C_UNIT_L (v₀ := ()) (K := fun v ↦ iprop(⌈(fun _ ↦ ()) ∘ X = v⌉ ∗ wp C₂ Q))).2
+  iintro H
+  isplitl []
+  · exact entails_trans DISTR_DIRAC SURE_DIRAC.1
+  · iexact H
+
+theorem WP_SEQ {α β : Type} {m : Type → Type} [Monad m] [LawfulMonad m]
+    [Interp.LawfulBernoulliInterpretable m] [Inhabited α] [Inhabited β]
+    {F : m (α → β)} {C : m α} {Q : RV β → FProp}
+    (hQ : AEProper Q) (hC : ∀ X : RV β, Convex (Q X)) :
+    wp F ⦃G, valuePost G (fun g ↦ wp C ⦃X, Q (g ∘ X)⦄)⦄ ⊢ wp (F <*> C) Q := by
+  have h := WP_BIND (C := F) (F := fun g ↦ g <$> C) hQ hC
+  simp only [wp_map] at h
+  rw [seq_eq_bind_map]
+  exact h
+
+theorem WP_SEQ_LEFT {α β : Type} {m : Type → Type} [Monad m] [LawfulMonad m]
+    [Interp.LawfulBernoulliInterpretable m] [Inhabited α] [Inhabited β]
+    {C₁ : m α} {C₂ : m β} {Q : RV α → FProp}
+    (hQ : AEProper Q) (hC : ∀ X : RV α, Convex (Q X)) :
+    wp C₁ ⦃X, valuePost X (fun v ↦ wp C₂ ⦃_, Q (fun _ ↦ v)⦄)⦄ ⊢ wp (C₁ <* C₂) Q := by
+  have h := WP_BIND (C := C₁) (F := fun v ↦ (fun _ ↦ v) <$> C₂) hQ hC
+  simp only [wp_map] at h
+  rw [seqLeft_eq_bind]
+  simp only [bind_pure_comp]
+  exact h
 
 end WeakestPrecondition
 

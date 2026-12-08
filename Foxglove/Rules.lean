@@ -284,6 +284,24 @@ variable [LawfulMonad m] {C : m α} {f : α → β} {Q : RV β → FProp} in
 theorem WP_FMAP : wp (f <$> C) Q ⊣⊢ wp C ⦃X, Q (f ∘ X)⦄ :=
   Proofs.WP_FMAP
 
+variable [LawfulMonad m] {C : m α} {b : β} {Q : RV β → FProp} in
+theorem WP_MAP_CONST : wp (Functor.mapConst b C) Q ⊣⊢ wp C ⦃_, Q (fun _ ↦ b)⦄ :=
+  Proofs.WP_MAP_CONST
+
+variable [LawfulMonad m] {F : m (α → β)} {C : m α} {Q : RV β → FProp} in
+theorem WP_SEQ (hQ : AEProper Q) (hC : ∀ X : RV β, Convex (Q X)) :
+  wp F ⦃G, valuePost G (fun g ↦ wp C ⦃X, Q (g ∘ X)⦄)⦄ ⊢ wp (F <*> C) Q :=
+  Proofs.WP_SEQ hQ hC
+
+variable [LawfulMonad m] {C₁ : m α} {C₂ : m β} {Q : RV α → FProp} in
+theorem WP_SEQ_LEFT (hQ : AEProper Q) (hC : ∀ X : RV α, Convex (Q X)) :
+  wp C₁ ⦃X, valuePost X (fun v ↦ wp C₂ ⦃_, Q (fun _ ↦ v)⦄)⦄ ⊢ wp (C₁ <* C₂) Q :=
+  Proofs.WP_SEQ_LEFT hQ hC
+
+variable [LawfulMonad m] {C₁ : m α} {C₂ : m β} {Q : RV β → FProp} in
+theorem WP_SEQ_RIGHT (hQ : AEProper Q) : wp C₁ ⦃_, wp C₂ Q⦄ ⊢ wp (C₁ *> C₂) Q :=
+  Proofs.WP_SEQ_RIGHT hQ
+
 end WeakestPreconditionModality
 
 end
