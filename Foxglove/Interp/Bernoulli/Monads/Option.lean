@@ -113,6 +113,8 @@ def acceptHeads : OptionT BernoulliM Unit := do
   let b ← Interp.flip half
   if b then pure () else failure
 
+#check ProbSpace.CountableFootprintSpace
+
 open ProbSpace Iris BI in
 /--
 An example of simp normal form on these. Ensure for your own stack that this eliminates
@@ -124,7 +126,15 @@ theorem wp_acceptHeads :
       ⦃X, X ~ bernoulliWeights half <&> fun b ↦ if b then .some () else .none⦄ := by
   unfold acceptHeads
   simp
-  sorry
+  have h : (do let a ← Interp.flip half
+               if a = true then Pure.pure (some ()) else Pure.pure none : BernoulliM (Option Unit))
+      = (fun b ↦ if b then some () else none) <$> Interp.flip half := by
+    rw [map_eq_pure_bind]
+    congr 1
+    funext b
+    cases b <;> rfl
+  rw [h, Proofs.wp_map]
+  exact entails_trans WP_FLIP (WP_CONS fun X ↦ DIST_FUN)
 
 end
 
