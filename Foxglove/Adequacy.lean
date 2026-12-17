@@ -2,6 +2,7 @@ module
 
 public import Foxglove.Rules
 public import Foxglove.Rules.Ownership
+public import Foxglove.Rules.WP.Law
 
 /-! # Adequacy
 
@@ -308,6 +309,10 @@ theorem ADEQUACY_SURE {t : m α} {P : α → Prop}
     ∀ a, ¬P a → lawOf (BernoulliInterpretable.interp t) a = 0 := by
   obtain ⟨b, hb, hv, hQ⟩ := wp_adequate h
   exact lawOf_eq_zero_of_own_sure hb hv hQ
+
+/-- `lawPMF` is the law of the program's run. -/
+theorem lawPMF_apply (t : BernoulliM α) (a : α) : lawPMF t a = lawOf t a :=
+  (ADEQUACY_LAW (wp_lawPMF t) a).symm
 
 end
 

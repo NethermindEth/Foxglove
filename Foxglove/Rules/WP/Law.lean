@@ -51,6 +51,35 @@ theorem wp_bind_pure {m : Type → Type} [Monad m] [LawfulBernoulliInterpretable
     iapply (WP_PURE (Q := fun Y ↦ Y ~ δ (g v)))
     exact DISTR_DIRAC
 
+/-- The law of a coin-flip program: a point mass at a leaf, and at a flip the mixture of the
+laws of the two branches. -/
+def lawPMF {α : Type} : BernoulliM α → PMF α
+  | .pure a => δ a
+  | .liftBind (.Flip p) c => (bernoulliWeights p).bind fun b ↦ lawPMF (c b)
+
+/-- **Every coin-flip program has its law.**  By induction on the program: `WP_PURE` at a
+leaf, and `WP_FLIP` sequenced with the branches by `wp_bind_law` at a flip. -/
+theorem wp_lawPMF {α : Type} [Inhabited α] :
+    ∀ t : BernoulliM α, ⊢ wp t ⦃X, X ~ lawPMF t⦄
+  | .pure a => by
+    rw [lawPMF]
+    change ⊢ wp (pure a : BernoulliM α) ⦃X, X ~ δ a⦄
+    iapply (WP_PURE (Q := fun Y ↦ Y ~ δ a))
+    exact DISTR_DIRAC
+  | .liftBind (.Flip p) c => by
+    have h : (PFunctor.FreeM.liftBind (BernoulliOps.Flip p) c : BernoulliM α)
+        = Interp.flip p >>= c := by
+      rw [Interp.flip_def]
+      rfl
+    rw [lawPMF, h]
+    exact wp_bind_law WP_FLIP fun b ↦ wp_lawPMF (c b)
+
+/-- **Every program has its law**: `wp_lawPMF` at the program's interpretation. -/
+theorem wp_law {m : Type → Type} [BernoulliInterpretable m] {α : Type} [Inhabited α] (t : m α) :
+    ⊢ wp t ⦃X, X ~ lawPMF (BernoulliInterpretable.interp t)⦄ := by
+  rw [← Proofs.wp_interp]
+  exact wp_lawPMF _
+
 end
 
 end Foxglove
