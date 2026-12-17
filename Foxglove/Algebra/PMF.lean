@@ -185,6 +185,75 @@ lemma fuse_map_snd {μ : PMF α} {κ : α → PMF β} : (μ -< κ).map Prod.snd 
   rw [PMF.map_comp]
   exact PMF.map_id _
 
+/-! ### Uniform laws -/
+
+section Uniform
+
+open scoped ENNReal
+
+/-- A bijection carries the uniform law to the uniform law. -/
+lemma uniformOfFintype_map_of_bijective {α β : Type} [Fintype α] [Nonempty α] [Fintype β]
+    [Nonempty β] {e : α → β} (he : Function.Bijective e) :
+    PMF.map e (PMF.unifFintype α) = PMF.unifFintype β := by
+  refine PMF.ext fun b ↦ ?_
+  obtain ⟨a, rfl⟩ := he.2 b
+  rw [PMF.map_apply, tsum_eq_single a (fun a' ha' ↦ ite_eq_right fun h ↦ ha' (he.1 h.symm)),
+    ite_eq_left rfl, PMF.unifFintype_apply, PMF.unifFintype_apply,
+    Fintype.card_of_bijective he]
+
+/-- Two independent uniform points make a uniform pair. -/
+lemma uniformOfFintype_bind_map_prod {α β : Type} [Fintype α] [Nonempty α] [Fintype β]
+    [Nonempty β] :
+    (PMF.unifFintype α).bind (fun a ↦ PMF.map (Prod.mk a) (PMF.unifFintype β))
+      = PMF.unifFintype (α × β) := by
+  refine PMF.ext fun ⟨a, b⟩ ↦ ?_
+  -- the inner law puts mass `1 / |β|` on `(a, b)` from the fibre `a` and none from the others
+  have hb_eq : PMF.map (Prod.mk a) (PMF.unifFintype β) (a, b)
+      = (Fintype.card β : ℝ≥0∞)⁻¹ := by
+    rw [PMF.map_apply,
+      tsum_eq_single b fun b' hb' ↦ ite_eq_right fun h ↦ hb' (Prod.mk.inj h).2.symm,
+      ite_eq_left rfl, PMF.unifFintype_apply]
+  have hb_ne : ∀ a', a' ≠ a → PMF.map (Prod.mk a') (PMF.unifFintype β) (a, b) = 0 := by
+    intro a' ha'
+    rw [PMF.map_apply]
+    exact tsum_eq_zero_iff.mpr fun b' ↦ ite_eq_right fun h ↦ ha' (Prod.mk.inj h).1.symm
+  rw [PMF.bind_apply, tsum_eq_single a fun a' ha' ↦ by rw [hb_ne a' ha', mul_zero], hb_eq,
+    PMF.unifFintype_apply, PMF.unifFintype_apply, Fintype.card_prod, Nat.cast_mul,
+    ENNReal.mul_inv (Or.inr (ENNReal.natCast_ne_top _)) (Or.inl (ENNReal.natCast_ne_top _))]
+
+/-- Two independent uniform points, combined by a bijection, make a uniform point. -/
+lemma uniformOfFintype_bind_map_of_bijective {α β γ : Type} [Fintype α] [Nonempty α]
+    [Fintype β] [Nonempty β] [Fintype γ] [Nonempty γ] {e : α × β → γ}
+    (he : Function.Bijective e) :
+    (PMF.unifFintype α).bind
+        (fun a ↦ PMF.map (fun b ↦ e (a, b)) (PMF.unifFintype β))
+      = PMF.unifFintype γ := by
+  rw [← uniformOfFintype_map_of_bijective he, ← uniformOfFintype_bind_map_prod, PMF.map_bind]
+  exact congrArg (PMF.bind (PMF.unifFintype α))
+    (funext fun a ↦ (PMF.map_comp (Prod.mk a) _ e).symm)
+
+/-- On a one-point type, the uniform law is the Dirac law. -/
+lemma uniformOfFintype_eq_dirac {α : Type} [Fintype α] [Nonempty α] [Subsingleton α] (a : α) :
+    PMF.unifFintype α = δ a := by
+  refine PMF.ext fun b ↦ ?_
+  rw [PMF.unifFintype_apply, PMF.pure_apply, ite_eq_left (Subsingleton.elim b a),
+    Fintype.card_eq_one_iff.mpr ⟨a, fun b ↦ Subsingleton.elim b a⟩, Nat.cast_one, inv_one]
+
+/-- The chance that a uniform point satisfies a decidable predicate. -/
+lemma uniformOfFintype_map_decide_true {α : Type} [Fintype α] [Nonempty α] {P : α → Prop}
+    [DecidablePred P] :
+    PMF.map (fun x ↦ decide (P x)) (PMF.unifFintype α) (true : Bool)
+      = ((Finset.univ.filter P).card : ℝ≥0∞) / Fintype.card α := by
+  have hs : (Finset.univ.filter fun x ↦ (true : Bool) = decide (P x))
+      = Finset.univ.filter P := by
+    ext x
+    simp only [Finset.mem_filter, Finset.mem_univ, _root_.true_and]
+    exact ⟨fun h ↦ of_decide_eq_true h.symm, fun h ↦ (decide_eq_true h).symm⟩
+  simp only [PMF.map_apply, tsum_fintype, PMF.unifFintype_apply, Finset.sum_ite,
+    Finset.sum_const_zero, add_zero, Finset.sum_const, nsmul_eq_mul, div_eq_mul_inv, hs]
+
+end Uniform
+
 end
 
 end Foxglove

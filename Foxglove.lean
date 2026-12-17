@@ -11,6 +11,7 @@ import Foxglove.Interp.Bernoulli.Basic
 import Foxglove.Interp.Bernoulli.Example
 import Foxglove.Interp.Bernoulli.Helper
 import Foxglove.Interp.Bernoulli.Sampling
+import Foxglove.Interp.Bernoulli.SamplingRules
 import Foxglove.RuleProofs
 import Foxglove.Rules
 import Foxglove.Rules.Conditioning
@@ -21,5 +22,6 @@ import Foxglove.Rules.WP
 import Foxglove.Rules.WP.Bind
 import Foxglove.Rules.WP.Counterexamples
 import Foxglove.Rules.WP.Dist
+import Foxglove.Rules.WP.Law
 import Foxglove.Rules.WP.Post
 import Foxglove.Rules.WP.Swap
