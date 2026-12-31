@@ -402,13 +402,7 @@ lemma step'_univ {path : BoolSeq} {tree : TreeWithMeasure α} :
     have hl := @ihl (path ++ [true]) (branchMeasure true μ)
     have hr := @ihr (path ++ [false]) (branchMeasure false μ)
     rw [step']
-    revert hl hr
-    generalize step' (path ++ [true]) ⟨l, branchMeasure true μ⟩ = sl
-    generalize step' (path ++ [false]) ⟨r, branchMeasure false μ⟩ = sr
-    obtain ⟨l', μl'⟩ := sl
-    obtain ⟨r', μr'⟩ := sr
-    intro hl hr
-    show joinMeasure μl' μr' Set.univ = μ Set.univ
+    dsimp only at hl hr ⊢
     rw [joinMeasure_univ, hl, hr, branchMeasure_univ, branchMeasure_univ,
       measure_prefixEqEvent_add]
 
@@ -1220,7 +1214,9 @@ lemma step'_path_irrel : ∀ (t : ProbTree α) (μ : Measure[t.ms] Ω) (p p' : B
     cases m <;> rw [step', step']
   | node l r ihl ihr =>
     intro μ p p'
-    rw [step', step', ihl _ (p ++ [true]) (p' ++ [true]), ihr _ (p ++ [false]) (p' ++ [false])]
+    rw [step', step']
+    dsimp only
+    rw [ihl _ (p ++ [true]) (p' ++ [true]), ihr _ (p ++ [false]) (p' ++ [false])]
 
 lemma step'_of_done : ∀ (t : ProbTree α) (μ : Measure[t.ms] Ω) (p : BoolSeq), t.done = true →
     step' p ⟨t, μ⟩ = ⟨t, μ⟩ := by
@@ -1234,7 +1230,9 @@ lemma step'_of_done : ∀ (t : ProbTree α) (μ : Measure[t.ms] Ω) (p : BoolSeq
   | node l r ihl ihr =>
     intro μ p h
     simp only [done, Bool.and_eq_true] at h
-    rw [step', ihl _ _ h.1, ihr _ _ h.2]
+    rw [step']
+    dsimp only
+    rw [ihl _ _ h.1, ihr _ _ h.2]
     simp only [joinMeasure_branchMeasure]
 
 lemma step_of_done {t : TreeWithMeasure α} (h : t.1.done = true) : step t = t := by
@@ -1348,7 +1346,9 @@ lemma step'_smul (k : ℝ≥0∞) : ∀ (t : ProbTree α) (μ : Measure[t.ms] Ω
       simp only [smul_apply, smul_eq_mul, smul_smul]
   | node l r ihl ihr =>
     intro μ p
-    rw [step', step', branchMeasure_smul, branchMeasure_smul, ihl, ihr]
+    rw [step', step']
+    dsimp only
+    rw [branchMeasure_smul, branchMeasure_smul, ihl, ihr]
     simp only [joinMeasure_smul]
 
 lemma step_smul (k : ℝ≥0∞) (t : ProbTree α) (μ : Measure[t.ms] Ω) :

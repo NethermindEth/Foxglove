@@ -37,6 +37,8 @@ section
 
 namespace Iris
 
+local stepindex Nat
+
 /-- An ordered unital resource algebra is a type with a multiplication, a one, a preorder `≤`,
   and a validity predicate `✓`, such that:
 

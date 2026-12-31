@@ -2255,8 +2255,8 @@ instance [Finite α] : Iris.OrderedUnitalResourceAlgebra (BoundedFootprintSpace 
 /-- The OFE of bounded-footprint spaces is the one their resource algebra carries.  It takes
 precedence over iris-lean's OFE on subtypes, since iris-lean's validity `✓` is indexed by the
 OFE it is found through. -/
-instance (priority := high) [Finite α] : Iris.OFE (BoundedFootprintSpace α) :=
-  Iris.ORA.toOFE (α := BoundedFootprintSpace α)
+instance (priority := high) [Finite α] : Iris.OFEᵢ Nat (BoundedFootprintSpace α) :=
+  Iris.ORAData.toOFE (SI := Nat) (α := BoundedFootprintSpace α)
 
 instance {α : Type} [Inhabited α] : One (BoundedFootprintPsp α) where
   one := {
