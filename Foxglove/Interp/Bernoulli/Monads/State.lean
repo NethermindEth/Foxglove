@@ -132,7 +132,15 @@ private theorem wp_fourtyTwoOnHeadss {n : ℕ} :
       ⦃X, X ~ bernoulliWeights half <&> fun b ↦ if b then ((), 42) else ((), 0)⦄ := by
   unfold fourtyTwoOnHeads
   simp
-  sorry
+  have h : (do let a ← Interp.flip half
+               if a = true then Pure.pure ((), 42) else Pure.pure ((), 0) : BernoulliM (Unit × ℕ))
+      = (fun b ↦ if b then ((), 42) else ((), 0)) <$> Interp.flip half := by
+    rw [map_eq_pure_bind]
+    congr 1
+    funext b
+    cases b <;> rfl
+  rw [h, Proofs.wp_map]
+  exact entails_trans WP_FLIP (WP_CONS fun X ↦ DIST_FUN)
 
 end
 
